@@ -1,0 +1,709 @@
+#include "HomeActivity.h"
+
+#include <Bitmap.h>
+#include <Epub.h>
+#include <GfxRenderer.h>
+#include <SDCardManager.h>
+#include <Utf8.h>
+#include <Xtc.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include <HalPowerManager.h>
+#include "CrossPointSettings.h"
+#include "I18n.h"
+#include "CrossPointState.h"
+#include "MappedInputManager.h"
+#include "RecentBooksStore.h"
+#include "BookmarkStore.h"
+#include "components/UITheme.h"
+#include "components/themes/BaseTheme.h"
+#include "fontIds.h"
+#include "util/StringUtils.h"
+//清理字体内存
+#include "CustomEpdFont.h"
+
+namespace {
+// 标记是否需要重新加载名言（自定义状态栏文字后设为true）
+bool needReloadQuotes = false;
+
+const char* getDefaultQuote(int index) {
+  static const char* const QUOTES_ZH_CN[] = {
+    "世上无难事，只怕有心人。",
+    "学而不厌，诲人不倦。",
+    "天道酬勤，厚德载物。",
+    "宁静致远，淡泊明志。",
+    "知行合一，止于至善。",
+    "锲而不舍，金石可镂。",
+    "海纳百川，有容乃大。",
+    "敏而好学，不耻下问。",
+    "温故知新，可以为师。",
+    "己所不欲，勿施于人。",
+    "三人行，必有我师。",
+    "读书破万卷，下笔如有神。",
+    "欲穷千里目，更上一层楼。",
+    "会当凌绝顶，一览众山小。",
+    "少壮不努力，老大徒伤悲。",
+  };
+  static const char* const QUOTES_ZH_TW[] = {
+    "世上無難事，只怕有心人。",
+    "學而不厭，誨人不倦。",
+    "天道酬勤，厚德載物。",
+    "寧靜致遠，淡泊明志。",
+    "知行合一，止於至善。",
+    "鍥而不捨，金石可鏤。",
+    "海納百川，有容乃大。",
+    "敏而好學，不恥下問。",
+    "溫故知新，可以為師。",
+    "己所不欲，勿施於人。",
+    "三人行，必有我師。",
+    "讀書破萬卷，下筆如有神。",
+    "欲窮千里目，更上一層樓。",
+    "會當凌絕頂，一覽眾山小。",
+    "少壯不努力，老大徒傷悲。",
+  };
+  constexpr int QUOTES_COUNT = 15;
+  if (index < 0 || index >= QUOTES_COUNT) index = 0;
+  return SETTINGS.systemLanguage == 0 ? QUOTES_ZH_CN[index] : QUOTES_ZH_TW[index];
+}
+
+constexpr int DEFAULT_QUOTES_COUNT = 15;
+
+// 从SD卡读取自定义名言
+std::vector<std::string> loadCustomQuotes() {
+  std::vector<std::string> quotes;
+  FsFile file = SdMan.open("/top.txt");
+  if (file) {
+    size_t size = file.size();
+    if (size > 0 && size < 32768) {
+      std::string content;
+      content.resize(size);
+      file.read(reinterpret_cast<uint8_t*>(&content[0]), size);
+      file.close();
+      
+      size_t start = 0;
+      size_t end = content.find('\n');
+      while (end != std::string::npos) {
+        std::string line = content.substr(start, end - start);
+        if (!line.empty() && line.back() == '\r') {
+          line.pop_back();
+        }
+        if (!line.empty()) {
+          quotes.push_back(line);
+        }
+        start = end + 1;
+        end = content.find('\n', start);
+      }
+      if (start < content.size()) {
+        std::string line = content.substr(start);
+        if (!line.empty() && line.back() == '\r') {
+          line.pop_back();
+        }
+        if (!line.empty()) {
+          quotes.push_back(line);
+        }
+      }
+    }
+  }
+  return quotes;
+}
+
+// 获取随机名言
+std::string getRandomQuote(bool forceReload = false) {
+  static std::vector<std::string> cachedQuotes;
+  static bool loaded = false;
+  
+  // 只有首次加载或强制重新加载时才读取文件
+  if (!loaded || forceReload) {
+    cachedQuotes = loadCustomQuotes();
+    loaded = true;
+  }
+  
+  if (!cachedQuotes.empty()) {
+    int index = random(cachedQuotes.size());
+    return cachedQuotes[index];
+  } else {
+    int index = random(DEFAULT_QUOTES_COUNT);
+    return getDefaultQuote(index);
+  }
+}
+}  // namespace
+
+// 设置需要重新加载名言的标志
+// 注意：此函数定义在匿名命名空间外，以便其他文件可以链接
+void setNeedReloadQuotes() {
+  needReloadQuotes = true;
+}
+
+void HomeActivity::taskTrampoline(void* param) {
+  auto* self = static_cast<HomeActivity*>(param);
+  self->displayTaskLoop();
+}
+
+int HomeActivity::getMenuItemCount() const {
+  int count = 4;  // My Library, Recents, File transfer, Settings
+  if (!recentBooks.empty()) {
+    count += recentBooks.size();
+  }
+  if (hasOpdsUrl) {
+    count++;
+  }
+  if (hasjianguoUrl) count++;
+  if (hasDataCapsuleUrl) count++;  // 数据胶囊
+  if (hasBookmarkNotes) count++;   // 书签笔记
+  return count;
+
+}
+
+
+void HomeActivity::loadRecentBooks(int maxBooks) {
+  recentBooks.clear();
+  const auto& books = RECENT_BOOKS.getBooks();
+  recentBooks.reserve(std::min(static_cast<int>(books.size()), maxBooks));
+
+  for (RecentBook book : books) {
+    // Limit to maximum number of recent books
+    if (recentBooks.size() >= maxBooks) {
+      break;
+    }
+
+    // Skip if file no longer exists
+    if (!SdMan.exists(book.path.c_str())) {
+      continue;
+    }
+
+    // 读取书籍进度
+    book.progress = loadBookProgress(book.path);
+
+    recentBooks.push_back(book);
+  }
+}
+
+int HomeActivity::loadBookProgress(const std::string& path) {
+  // 根据文件扩展名确定缓存路径和进度文件格式
+  std::string cachePath;
+  
+  if (StringUtils::checkFileExtension(path, ".epub")) {
+    // EPUB: 缓存路径在 /.crosspoint/epub_cache/{hash}/
+    // 进度文件格式: spineIndex(2字节) + currentPage(2字节) + pageCount(2字节)
+    Epub epub(path, "/.crosspoint");
+    cachePath = epub.getCachePath();
+    if (cachePath.empty()) return 0;
+    
+    std::string progressPath = cachePath + "/progress.bin";
+    FsFile f;
+    if (SdMan.openFileForRead("HAP", progressPath, f)) {
+      uint8_t data[6];
+      if (f.read(data, 6) == 6) {
+        int spineIndex = data[0] | (data[1] << 8);
+        int currentPage = data[2] | (data[3] << 8);
+        int pageCount = data[4] | (data[5] << 8);
+        f.close();
+        
+        // 计算总进度百分比
+        if (epub.load(false, true)) {
+          float chapterProgress = (pageCount > 0) ? (float)currentPage / pageCount : 0;
+          float bookProgress = epub.calculateProgress(spineIndex, chapterProgress) * 100;
+          return std::min(100, std::max(0, (int)(bookProgress + 0.5f)));
+        }
+      }
+      f.close();
+    }
+  } else if (StringUtils::checkFileExtension(path, ".xtc") ||
+             StringUtils::checkFileExtension(path, ".xtch")) {
+    // XTC: 进度文件格式: currentPage(4字节) + m_loadedMax(4字节)
+    Xtc xtc(path, "/.crosspoint");
+    cachePath = xtc.getCachePath();
+    if (cachePath.empty()) return 0;
+    
+    std::string progressPath = cachePath + "/progress.bin";
+    FsFile f;
+    if (SdMan.openFileForRead("HAP", progressPath, f)) {
+      uint8_t data[8];
+      if (f.read(data, 8) >= 4) {
+        int currentPage = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+        f.close();
+        
+        // XTC 总页数需要从文件读取
+        int totalPages = xtc.getPageCount();
+        if (totalPages > 0) {
+          return std::min(100, (currentPage * 100) / totalPages);
+        }
+      }
+      f.close();
+    }
+  } else if (StringUtils::checkFileExtension(path, ".txt")) {
+    // TXT: 进度文件格式: currentPage(4字节) + chapternum(4字节)
+    // TXT 进度较复杂，暂时返回 0
+    // TODO: 实现 TXT 进度读取
+  }
+  
+  return 0;
+}
+
+void HomeActivity::loadRecentCovers(int coverWidth, int coverHeight) {
+  recentsLoading = true;
+  bool showingLoading = false;
+  Rect popupRect;
+
+  int progress = 0;
+  for (RecentBook& book : recentBooks) {
+    if (!book.coverBmpPath.empty()) {
+      std::string coverPath = UITheme::getCoverThumbPath(book.coverBmpPath, coverWidth, coverHeight);
+      if (!SdMan.exists(coverPath.c_str())) {
+        // If epub, try to load the metadata for title/author and cover
+        if (StringUtils::checkFileExtension(book.path, ".epub")) {
+          {
+            Epub epub(book.path, "/.crosspoint");
+            // Skip loading css since we only need metadata here
+            epub.load(false, true);
+
+            // Try to generate thumbnail image for Continue Reading card
+            if (!showingLoading) {
+              showingLoading = true;
+              popupRect = GUI.drawPopup(renderer, "生成封面中...");
+            }
+            GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
+            bool success = epub.generateThumbBmp(coverWidth, coverHeight);
+            if (!success) {
+              RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
+              book.coverBmpPath = "";
+            }
+          }  // Epub 对象在此析构，释放内存
+        } else if (StringUtils::checkFileExtension(book.path, ".xtch") ||
+                   StringUtils::checkFileExtension(book.path, ".xtc")) {
+          // XTC files use default cover, no generation needed
+          RECENT_BOOKS.updateBook(book.path, book.title, book.author, "");
+          book.coverBmpPath = "";
+        }
+      }
+    }
+    progress++;
+  }
+
+  recentsLoaded = true;
+  recentsLoading = false;
+}
+
+void HomeActivity::onEnter() {
+  Activity::onEnter();
+
+  // 强制竖屏（防止阅读器横屏后未正常退出导致首页横屏）
+  renderer.setOrientation(GfxRenderer::Orientation::Portrait);
+
+  showMemWarning = false;
+  memWarningSelected = false;
+
+  // Check min free heap and warn user if memory is critically low
+  const uint32_t minFreeHeap = ESP.getMinFreeHeap();
+  Serial.printf("[%lu] [Home] Min free heap: %lu bytes\n", millis(), minFreeHeap);
+  if (minFreeHeap < 10 * 1024) {
+    showMemWarning = true;
+    Serial.printf("[%lu] [Home] Low memory warning triggered (min free: %lu bytes)\n", millis(), minFreeHeap);
+  }
+
+  renderingMutex = xSemaphoreCreateMutex();
+
+  // 随机选取一条名言显示在状态栏
+  // 如果 needReloadQuotes 为 true，则强制重新加载
+  currentQuote = getRandomQuote(needReloadQuotes);
+  // 重新加载后重置标志
+  needReloadQuotes = false;
+
+  // Check if OPDS browser URL is configured
+  hasOpdsUrl = strlen(SETTINGS.opdsServerUrl) > 0;
+  hasjianguoUrl = strlen(SETTINGS.jgUsername) > 0;
+  hasDataCapsuleUrl = strlen(SETTINGS.dcUsername) > 0;  // 数据胶囊配置检查
+  hasBookmarkNotes = BookmarkStore::hasAnyBookmarks();  // 书签笔记检查
+
+  selectorIndex = 0;
+
+  auto metrics = UITheme::getInstance().getMetrics();
+  loadRecentBooks(metrics.homeRecentBooksCount);
+
+  // Trigger first update
+  updateRequired = true;
+
+  xTaskCreate(&HomeActivity::taskTrampoline, "HomeActivityTask",
+              8192,               // Stack size
+              this,               // Parameters
+              1,                  // Priority
+              &displayTaskHandle  // Task handle
+  );
+}
+
+void HomeActivity::onExit() {
+  Activity::onExit();
+
+  // Wait until not rendering to delete task to avoid killing mid-instruction to EPD
+  xSemaphoreTake(renderingMutex, portMAX_DELAY);
+  if (displayTaskHandle) {
+    vTaskDelete(displayTaskHandle);
+    displayTaskHandle = nullptr;
+  }
+  vSemaphoreDelete(renderingMutex);
+  renderingMutex = nullptr;
+
+  // Free the stored cover buffer if any
+  freeCoverBuffer();
+}
+
+bool HomeActivity::storeCoverBuffer() {
+  size_t xByteOffset = 0;
+  size_t yStart = 0;
+  size_t rowBytes = 0;
+  size_t rows = 0;
+  if (!computeCoverBufferLayout(xByteOffset, yStart, rowBytes, rows)) {
+    return false;
+  }
+
+  const size_t bufferSize = rowBytes * rows;
+  uint8_t* frameBuffer = renderer.getFrameBuffer();
+  if (!frameBuffer) {
+    return false;
+  }
+
+  // Free any existing buffer first
+  freeCoverBuffer();
+
+  coverBuffer = static_cast<uint8_t*>(malloc(bufferSize));
+  if (!coverBuffer) {
+    return false;
+  }
+
+  for (size_t row = 0; row < rows; ++row) {
+    const size_t sourceOffset = (yStart + row) * HalDisplay::DISPLAY_WIDTH_BYTES + xByteOffset;
+    memcpy(coverBuffer + row * rowBytes, frameBuffer + sourceOffset, rowBytes);
+  }
+  coverBufferXByteOffset = xByteOffset;
+  coverBufferYStart = yStart;
+  coverBufferRowBytes = rowBytes;
+  coverBufferRows = rows;
+  return true;
+}
+
+bool HomeActivity::restoreCoverBuffer() {
+  if (!coverBuffer) {
+    return false;
+  }
+
+  uint8_t* frameBuffer = renderer.getFrameBuffer();
+  if (!frameBuffer) {
+    return false;
+  }
+
+  if (coverBufferRowBytes == 0 || coverBufferRows == 0 ||
+      coverBufferXByteOffset + coverBufferRowBytes > HalDisplay::DISPLAY_WIDTH_BYTES ||
+      coverBufferYStart + coverBufferRows > HalDisplay::DISPLAY_HEIGHT) {
+    return false;
+  }
+
+  for (size_t row = 0; row < coverBufferRows; ++row) {
+    const size_t destOffset = (coverBufferYStart + row) * HalDisplay::DISPLAY_WIDTH_BYTES + coverBufferXByteOffset;
+    memcpy(frameBuffer + destOffset, coverBuffer + row * coverBufferRowBytes, coverBufferRowBytes);
+  }
+  return true;
+}
+
+void HomeActivity::freeCoverBuffer() {
+  if (coverBuffer) {
+    free(coverBuffer);
+    coverBuffer = nullptr;
+  }
+  coverBufferRowBytes = 0;
+  coverBufferRows = 0;
+  coverBufferXByteOffset = 0;
+  coverBufferYStart = 0;
+  coverBufferStored = false;
+}
+
+bool HomeActivity::computeCoverBufferLayout(size_t& xByteOffset, size_t& yStart, size_t& rowBytes, size_t& rows) const {
+  const auto metrics = UITheme::getInstance().getMetrics();
+  const int logicalStripY = metrics.homeTopPadding;
+  const int logicalStripHeight = metrics.homeCoverTileHeight;
+  if (logicalStripY < 0 || logicalStripHeight <= 0) {
+    return false;
+  }
+
+  switch (renderer.getOrientation()) {
+    case GfxRenderer::Portrait: {
+      const int physicalX = logicalStripY;
+      const int physicalWidth = logicalStripHeight;
+      xByteOffset = physicalX / 8;
+      yStart = 0;
+      rowBytes = (physicalWidth + 7) / 8;
+      rows = HalDisplay::DISPLAY_HEIGHT;
+      break;
+    }
+    case GfxRenderer::PortraitInverted: {
+      const int physicalX = HalDisplay::DISPLAY_WIDTH - logicalStripY - logicalStripHeight;
+      const int physicalWidth = logicalStripHeight;
+      xByteOffset = physicalX / 8;
+      yStart = 0;
+      rowBytes = (physicalWidth + 7) / 8;
+      rows = HalDisplay::DISPLAY_HEIGHT;
+      break;
+    }
+    case GfxRenderer::LandscapeCounterClockwise: {
+      xByteOffset = 0;
+      yStart = logicalStripY;
+      rowBytes = HalDisplay::DISPLAY_WIDTH_BYTES;
+      rows = logicalStripHeight;
+      break;
+    }
+    case GfxRenderer::LandscapeClockwise: {
+      xByteOffset = 0;
+      yStart = HalDisplay::DISPLAY_HEIGHT - logicalStripY - logicalStripHeight;
+      rowBytes = HalDisplay::DISPLAY_WIDTH_BYTES;
+      rows = logicalStripHeight;
+      break;
+    }
+  }
+
+  if (xByteOffset >= HalDisplay::DISPLAY_WIDTH_BYTES || yStart >= HalDisplay::DISPLAY_HEIGHT || rowBytes == 0 ||
+      rows == 0 || xByteOffset + rowBytes > HalDisplay::DISPLAY_WIDTH_BYTES || yStart + rows > HalDisplay::DISPLAY_HEIGHT) {
+    return false;
+  }
+
+  return true;
+}
+
+void HomeActivity::loop() {
+  // Handle low memory warning dialog first
+  if (showMemWarning) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Left) ||
+        mappedInput.wasPressed(MappedInputManager::Button::Up)) {
+      memWarningSelected = false;
+      updateRequired = true;
+    } else if (mappedInput.wasPressed(MappedInputManager::Button::Right) ||
+               mappedInput.wasPressed(MappedInputManager::Button::Down)) {
+      memWarningSelected = true;
+      updateRequired = true;
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      if (memWarningSelected) {
+        Serial.printf("[%lu] [Home] User confirmed restart due to low memory\n", millis());
+        ESP.restart();
+      } else {
+        showMemWarning = false;
+        updateRequired = true;
+      }
+    } else if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+      showMemWarning = false;
+      updateRequired = true;
+    }
+    return;
+  }
+  const bool prevPressed = mappedInput.wasPressed(MappedInputManager::Button::Up) ||
+                           mappedInput.wasPressed(MappedInputManager::Button::Left);
+  const bool nextPressed = mappedInput.wasPressed(MappedInputManager::Button::Down) ||
+                           mappedInput.wasPressed(MappedInputManager::Button::Right);
+
+  const int menuCount = getMenuItemCount();
+
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    // Calculate dynamic indices based on which options are available
+    int idx = 0;
+    int menuSelectedIndex = selectorIndex - static_cast<int>(recentBooks.size());
+    const int myLibraryIdx = idx++;
+    const int recentsIdx = idx++;
+    const int opdsLibraryIdx = hasOpdsUrl ? idx++ : -1;
+    const int jgLibraryIdx = hasjianguoUrl ? idx++ : -1;
+    const int dcLibraryIdx = hasDataCapsuleUrl ? idx++ : -1;  // 数据胶囊
+    const int bookmarkNotesIdx = hasBookmarkNotes ? idx++ : -1;  // 书签笔记
+    const int fileTransferIdx = idx++;
+    const int settingsIdx = idx;
+
+    if (selectorIndex < recentBooks.size()) {
+      // 传递原始源文件路径（如果是从 TXT 转换的 EPUB）
+      onSelectBook(recentBooks[selectorIndex].path, recentBooks[selectorIndex].originalSourcePath);
+    } else if (menuSelectedIndex == myLibraryIdx) {
+      onMyLibraryOpen();
+    } else if (menuSelectedIndex == recentsIdx) {
+      onRecentsOpen();
+    } else if (menuSelectedIndex == opdsLibraryIdx) {
+      onOpdsBrowserOpen();
+    } else if (menuSelectedIndex == jgLibraryIdx) {
+      onJianGuoYunOpen();
+    } else if (menuSelectedIndex == dcLibraryIdx) {
+      onDataCapsuleOpen();  // 数据胶囊点击
+    } else if (menuSelectedIndex == bookmarkNotesIdx) {
+      onBookmarkNotesOpen();  // 书签笔记点击
+    } else if (menuSelectedIndex == fileTransferIdx) {
+      onFileTransferOpen();
+    } else if (menuSelectedIndex == settingsIdx) {
+      onSettingsOpen();
+    }
+  } else if (prevPressed) {
+    selectorIndex = (selectorIndex + menuCount - 1) % menuCount;
+    updateRequired = true;
+  } else if (nextPressed) {
+    selectorIndex = (selectorIndex + 1) % menuCount;
+    updateRequired = true;
+  }
+}
+
+void HomeActivity::displayTaskLoop() {
+  while (true) {
+    if (updateRequired) {
+      updateRequired = false;
+      xSemaphoreTake(renderingMutex, portMAX_DELAY);
+      render();
+      xSemaphoreGive(renderingMutex);
+    }
+    vTaskDelay(10 / portTICK_PERIOD_MS);
+  }
+}
+
+void HomeActivity::renderMemWarning() {
+  renderer.clearScreen();
+  const int pageWidth = renderer.getScreenWidth();
+  const int pageHeight = renderer.getScreenHeight();
+  const int lineHeight = renderer.getLineHeight(UI_12_FONT_ID);
+
+  const char* line1 = L(Str::kMemLowWarning);
+  const char* line2 = L(Str::kMemLowReboot);
+  const char* cancelText = L(Str::kCancel);
+  const char* restartText = L(Str::kRebootNow);
+
+  const int line1Width = renderer.getTextWidth(UI_12_FONT_ID, line1);
+  const int line2Width = renderer.getTextWidth(UI_12_FONT_ID, line2);
+  const int cancelWidth = renderer.getTextWidth(UI_12_FONT_ID, cancelText);
+  const int restartWidth = renderer.getTextWidth(UI_12_FONT_ID, restartText);
+
+  constexpr int padding = 20;
+  constexpr int btnSpacing = 30;
+  const int btnRowWidth = cancelWidth + btnSpacing + restartWidth;
+  int contentWidth = line1Width;
+  if (line2Width > contentWidth) contentWidth = line2Width;
+  if (btnRowWidth > contentWidth) contentWidth = btnRowWidth;
+
+  const int boxW = contentWidth + padding * 2;
+  const int boxH = lineHeight + 8 + lineHeight + 8 + lineHeight + padding * 3;
+  const int boxX = (pageWidth - boxW) / 2;
+  const int boxY = (pageHeight - boxH) / 2;
+
+  // Background and border
+  renderer.fillRect(boxX - 3, boxY - 3, boxW + 6, boxH + 6, false);
+  renderer.drawRect(boxX, boxY, boxW, boxH, true);
+
+  // Message lines
+  renderer.drawCenteredText(UI_12_FONT_ID, boxY + padding, line1);
+  renderer.drawCenteredText(UI_12_FONT_ID, boxY + padding + lineHeight + 8, line2);
+
+  // Buttons
+  const int btnY = boxY + boxH - padding - lineHeight;
+  const int cancelX = (pageWidth - btnRowWidth) / 2;
+  const int restartX = cancelX + cancelWidth + btnSpacing;
+
+  if (!memWarningSelected) {
+    // "取消" selected
+    renderer.fillRect(cancelX - 4, btnY - 2, cancelWidth + 8, lineHeight + 4, true);
+    renderer.drawText(UI_12_FONT_ID, cancelX, btnY, cancelText, false);
+    renderer.drawText(UI_12_FONT_ID, restartX, btnY, restartText, true);
+  } else {
+    // "立即重启" selected
+    renderer.drawText(UI_12_FONT_ID, cancelX, btnY, cancelText, true);
+    renderer.fillRect(restartX - 4, btnY - 2, restartWidth + 8, lineHeight + 4, true);
+    renderer.drawText(UI_12_FONT_ID, restartX, btnY, restartText, false);
+  }
+
+  renderer.displayBuffer();
+}
+
+void HomeActivity::render() {
+  // Show memory warning dialog if triggered
+  if (showMemWarning) {
+    renderMemWarning();
+    return;
+  }
+
+  auto metrics = UITheme::getInstance().getMetrics();
+  const auto pageWidth = renderer.getScreenWidth();
+  const auto pageHeight = renderer.getScreenHeight();
+
+  renderer.clearScreen();
+  // Only restore the saved cover buffer when covers don't need re-rendering.
+  // If coverRendered=false the saved buffer is stale (e.g. contains the "no cover" black block
+  // from a previous render before the thumbnail was generated). Restoring it would pollute the
+  // cleared white background, and since drawBitmap1Bit only draws black pixels (white pixels are
+  // transparent), the old black fill would bleed through the light areas of the new thumbnail.
+  const bool shouldRestoreBuffer = coverRendered && coverBufferStored;
+  bool bufferRestored = shouldRestoreBuffer && restoreCoverBuffer();
+
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, currentQuote.c_str());
+
+  GUI.drawRecentBookCover(renderer, Rect{0, metrics.homeTopPadding, pageWidth, metrics.homeCoverTileHeight},
+                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
+                          std::bind(&HomeActivity::storeCoverBuffer, this));
+
+  // 菜单项：一行两个的网格布局
+  std::vector<const char*> menuItems = {L(Str::kFileManager), L(Str::kReadingHistory)};
+  
+  // 检测当前主题类型，Fengyan主题使用32x32图标
+  bool isFengyanTheme = (UITheme::getInstance().getThemeType() == ThemeType::Fengyan);
+  
+  std::vector<UIIcon> menuIcons;
+  if (isFengyanTheme) {
+    menuIcons = {UIIcon::Folder32, UIIcon::History32};
+  } else {
+    menuIcons = {UIIcon::Library, UIIcon::Recent};
+  }
+
+  if (hasOpdsUrl) {
+      menuItems.push_back(L(Str::kOPDSBrowser));
+      menuIcons.push_back(isFengyanTheme ? UIIcon::Netdisk32 : UIIcon::Hotspot);
+  }
+  if (hasjianguoUrl) {
+      menuItems.push_back(L(Str::kJianGuoDisk));
+      menuIcons.push_back(isFengyanTheme ? UIIcon::Netdisk32 : UIIcon::Transfer);
+  }
+  if (hasDataCapsuleUrl) {
+      menuItems.push_back(L(Str::kDataCapsule));
+      menuIcons.push_back(isFengyanTheme ? UIIcon::Netdisk32 : UIIcon::Cog);
+  }
+  if (hasBookmarkNotes) {
+      menuItems.push_back(L(Str::kBookmarkNotes));
+      menuIcons.push_back(isFengyanTheme ? UIIcon::Shuqian32 : UIIcon::Book);
+  }
+  menuItems.push_back(L(Str::kNetworkManage));
+  menuIcons.push_back(isFengyanTheme ? UIIcon::Wifi32 : UIIcon::Wifi);
+  menuItems.push_back(L(Str::kSystemSettings));
+  menuIcons.push_back(isFengyanTheme ? UIIcon::Setting32 : UIIcon::Settings);
+
+  // 计算菜单区域
+  Rect menuRect = Rect{0,
+                       metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.verticalSpacing,
+                       pageWidth,
+                       pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing * 2 +
+                                     metrics.buttonHintsHeight)};
+
+  // 使用网格布局绘制菜单（一行两个）
+  GUI.drawButtonMenu(
+      renderer,
+      menuRect,
+      static_cast<int>(menuItems.size()),
+      selectorIndex - recentBooks.size(),
+      [&menuItems](int index) { return std::string(menuItems[index]); },
+      [&menuIcons](int index) -> UIIcon { return menuIcons[index]; });
+
+  const auto labels = mappedInput.mapLabels("", L(Str::kSelect), L(Str::kMoveUp), L(Str::kMoveDown));
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+
+  renderer.displayBuffer();
+
+  if (!firstRenderDone) {
+    firstRenderDone = true;
+    updateRequired = true;
+  } else if (!recentsLoaded && !recentsLoading) {
+    recentsLoading = true;
+    loadRecentCovers(metrics.homeCoverWidth, metrics.homeCoverThumbHeight);
+    // 封面生成完成，重置渲染状态使下次渲染重新从 SD 卡读取新生成的缩略图
+    coverRendered = false;
+    coverBufferStored = false;
+    freeCoverBuffer();
+    updateRequired = true;
+  }
+}
