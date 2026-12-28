@@ -43,6 +43,8 @@ class CrossLinkTheme final : public FengyanTheme {
                        bool force = false) const override;
   void drawTabs(const GfxRenderer& r, CrossLink::Tab active, bool focused, const char* title) const;
   void drawRows(const GfxRenderer& r, const CrossLink::Row* rows, int count, int selected) const;
+  void drawShelf(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected, bool stats,
+                 const char* last, const char* total) const;
   void drawHome(const GfxRenderer& r, const CrossLink::Dashboard& data, int seconds, int selected) const;
   void drawBooks(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected, const char* quote,
                  const char* last, const char* total) const;

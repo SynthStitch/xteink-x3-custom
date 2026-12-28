@@ -8,6 +8,8 @@
 namespace CrossLink {
 enum class Group { Display, Buttons, Time, System, Count };
 enum class Action {
+  Stats,
+  Views,
   Reading,
   Clouds,
   Resume,
@@ -51,7 +53,7 @@ struct HomeMenu {
   int selected = 0;  // -1 puts focus on the tab strip
   int count = 0;
   const char* title = nullptr;
-  static constexpr int capacity = 7;
+  static constexpr int capacity = 10;
   std::array<Row, capacity> rows{};
   std::array<Action, capacity> actions{};
 
@@ -84,6 +86,11 @@ struct HomeMenu {
         add(Action::Library);
         add(Action::ShowTransfer);
         add(Action::ShowSettings);
+        if (SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL) {
+          add(Action::Notes);
+          add(Action::Stats);
+          add(Action::Views);
+        }
         break;
       case Tab::History:
         title = L(Str::kReadingHistory);
@@ -128,9 +135,9 @@ struct HomeMenu {
     }
     constexpr int n = static_cast<int>(Tab::Count);
     open(static_cast<Tab>((static_cast<int>(tab) + n + delta) % n), books, notes, opds);
-    if (tab == Tab::Books) home();
+    if (tab == Tab::Books && SETTINGS.uiTheme != CrossPointSettings::CROSSLINK_PIXEL) home();
     selected = -1;
   }
 };
-static_assert(metrics.homeRecentBooksCount + 3 <= HomeMenu::capacity);
+static_assert(metrics.homeRecentBooksCount + 6 <= HomeMenu::capacity);
 }  // namespace CrossLink

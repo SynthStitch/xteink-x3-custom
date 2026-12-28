@@ -25,8 +25,17 @@ static void fits(const char* label, int width) {
 static void checkMenu(int count, bool notes, bool opds) {
   const std::vector<RecentBook> books(count);
   HomeMenu menu;
+  menu.home();
+  assert(menu.dashboard && menu.actions[0] == Action::Reading && menu.actions[1] == Action::Wifi);
+  assert(menu.actions[2] == Action::Bluetooth && menu.actions[3] == Action::Clouds);
+  const bool pixel = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL;
   menu.open(Tab::Books, books, notes, opds);
-  assert(menu.count == count + 3);
+  assert(!menu.dashboard && menu.count == count + (pixel ? 6 : 3));
+  if (pixel) {
+    assert(menu.actions[count + 3] == Action::Notes);
+    assert(menu.actions[count + 4] == Action::Stats);
+    assert(menu.actions[count + 5] == Action::Views);
+  }
   for (int i = 0; i < count; ++i) assert(menu.actions[i] == Action::Resume);
   assert(menu.actions[count] == Action::Library);
   assert(menu.actions[count + 1] == Action::ShowTransfer);
@@ -40,6 +49,7 @@ static void checkMenu(int count, bool notes, bool opds) {
   for (auto tab : {Tab::History, Tab::Transfer, Tab::Settings, Tab::Books}) {
     menu.move(1, books, notes, opds);
     assert(menu.tab == tab && menu.selected == -1);
+    if (tab == Tab::Books) assert(menu.dashboard == !pixel);
     if (tab == Tab::History) {
       assert(menu.count == count + 1 + notes && menu.actions[count] == Action::History);
       if (notes) assert(menu.actions[count + 1] == Action::Notes);
@@ -80,7 +90,10 @@ int main() {
         for (bool opds : {false, true}) {
           SETTINGS.jgUsername[0] = notes ? 'a' : 0;
           SETTINGS.dcUsername[0] = opds ? 'a' : 0;
-          checkMenu(count, notes, opds);
+          for (auto theme : {CrossPointSettings::CROSSLINK_V2, CrossPointSettings::CROSSLINK_PIXEL}) {
+            SETTINGS.uiTheme = theme;
+            checkMenu(count, notes, opds);
+          }
         }
       }
     }

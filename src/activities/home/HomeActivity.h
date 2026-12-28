@@ -20,6 +20,7 @@ class HomeActivity final : public Activity {
   int selectorIndex = 0;
   CrossLink::HomeMenu menu;
   CrossLink::Dashboard dashboard;
+  bool showingStats = false;
   long clockMinute = -1;
   const std::function<void(CrossLink::Action, int)> openSection;
   void handleTabs();

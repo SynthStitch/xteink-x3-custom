@@ -314,7 +314,7 @@ void HomeActivity::onEnter() {
     loadDashboard(dashboard);
     const int row = menu.selected;
     menu.open(menu.tab, recentBooks, hasBookmarkNotes, hasOpdsUrl);
-    if (menu.tab == CrossLink::Tab::Books) menu.home();
+    if (menu.tab == CrossLink::Tab::Books && SETTINGS.uiTheme != CrossPointSettings::CROSSLINK_PIXEL) menu.home();
     if (row >= 0 && row < menu.count) menu.selected = row;
   }
 
@@ -494,7 +494,7 @@ void HomeActivity::loop() {
     const long minute = time(nullptr) / 60;
     if (clockMinute != minute) {
       clockMinute = minute;
-      if (menu.dashboard) updateRequired = true;
+      if (menu.tab == CrossLink::Tab::Books) updateRequired = true;
     }
     handleTabs();
     return;
@@ -559,15 +559,23 @@ void HomeActivity::handleTabs() {
   if (!(back || ok || prev || next)) return;
 
   xSemaphoreTake(renderingMutex, portMAX_DELAY);
-  if (back) {
-    if (menu.selected < 0 || (menu.tab == Tab::Books && !menu.dashboard)) menu.home();
+  const bool pixel = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL;
+  if (showingStats) {
+    showingStats = false;
+  } else if (back) {
+    if (pixel && (menu.selected < 0 || menu.dashboard)) menu.open(Tab::Books, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    else if (!pixel && (menu.selected < 0 || (menu.tab == Tab::Books && !menu.dashboard))) menu.home();
     else menu.selected = -1;
   } else if (ok && menu.selected < 0) {
     menu.selected = 0;
   } else if (ok) {
     const int row = menu.selected;
     const Action action = menu.actions[row];
-    if (action == Action::Reading) {
+    if (action == Action::Views) {
+      menu.home();
+    } else if (action == Action::Stats) {
+      showingStats = true;
+    } else if (action == Action::Reading) {
       menu.open(Tab::Books, recentBooks, hasBookmarkNotes, hasOpdsUrl);
     } else if (action == Action::Clouds) {
       menu.open(Tab::Transfer, recentBooks, hasBookmarkNotes, hasOpdsUrl);
@@ -597,13 +605,19 @@ void HomeActivity::handleTabs() {
 }
 
 void HomeActivity::drawDashboard(const CrossLinkTheme& theme) {
-  theme.drawTabs(renderer, menu.tab, menu.selected < 0, menu.title);
+  const bool shelf = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL &&
+                     menu.tab == CrossLink::Tab::Books && !menu.dashboard && menu.selected >= 0;
+  if (!shelf) theme.drawTabs(renderer, menu.tab, menu.selected < 0, menu.title);
   if (menu.dashboard) {
     theme.drawHome(renderer, dashboard, READING_STATS.getTodaySeconds(), menu.selected);
   } else if (menu.tab == CrossLink::Tab::Books) {
     const auto last = ReadingStatsStore::formatReadingTime(READING_STATS.getSessionReadingTime());
     const auto total = ReadingStatsStore::formatReadingTime(READING_STATS.getTotalReadingTime());
-    theme.drawBooks(renderer, recentBooks, menu.selected, currentQuote.c_str(), last.c_str(), total.c_str());
+    if (shelf) {
+      theme.drawShelf(renderer, recentBooks, menu.selected, showingStats, last.c_str(), total.c_str());
+    } else {
+      theme.drawBooks(renderer, recentBooks, menu.selected, currentQuote.c_str(), last.c_str(), total.c_str());
+    }
   } else {
     theme.drawRows(renderer, menu.rows.data(), menu.count, menu.selected);
   }

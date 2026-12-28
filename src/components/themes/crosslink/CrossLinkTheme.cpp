@@ -34,6 +34,10 @@ void progress(const GfxRenderer& r, int x, int y, int w, int percent) {
 
 void shelf(const GfxRenderer& r, int y) {
   const int width = r.getScreenWidth() - 2 * margin;
+  for (int i = 0; i < 12; ++i) {
+    r.fillRect(margin + i, y - i, 2, 1);
+    r.fillRect(margin + width - i - 2, y - i, 2, 1);
+  }
   r.drawRect(margin, y, width, 12, 2, true);
   hatch(r, margin + 10, y + 13, width - 20, 6);
 }
@@ -436,5 +440,123 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
       panel(x, 618, w, 66);
     icon(r, icons[i], x + (i == 2 ? 14 : 27), 625, pixel, !active, 3);
     if (i == 2) text(r, x + 68, 632, 145, L3("云服务", "雲服務", "Cloud"), !active, true);
+  }
+}
+
+// Chunky step corners, inset keyline and a hard shadow for the bookshelf controls.
+static void plaque(const GfxRenderer& r, int x, int y, int w, int h, bool active) {
+  r.fillRect(x + 7, y + h, w - 9, 5);
+  r.fillRect(x + w, y + 7, 4, h - 9);
+  for (int j = 0; j < h; ++j) {
+    const int edge = std::min(j, h - j - 1);
+    const int inset = edge < 2 ? 6 : edge < 5 ? 3 : 0;
+    r.fillRect(x + inset, y + j, w - 2 * inset, 1);
+    if (edge >= 2) r.fillRect(x + inset + 2, y + j, w - 2 * inset - 4, 1, false);
+    if (edge >= 5) r.fillRect(x + 5, y + j, w - 10, 1);
+    if (!active && edge >= 7) r.fillRect(x + 7, y + j, w - 14, 1, false);
+  }
+}
+
+void CrossLinkTheme::drawShelf(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected,
+                               bool stats, const char* last, const char* total) const {
+  const int count = books.size();
+  const time_t now = time(nullptr);
+  tm t{};
+  char clock[16] = "--:--";
+  if (localtime_r(&now, &t) && t.tm_year >= 120) strftime(clock, sizeof(clock), "%I:%M %p", &t);
+  plaque(r, 18, 20, 180, 44, true);
+  text(r, 23, 23, 170, clock, false, true);
+  const bool showPercent = SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_ALWAYS;
+  r.drawRect(showPercent ? 42 : 81, 69, showPercent ? 132 : 52, 31, 2, true);
+  drawBattery(r, Rect{showPercent ? 49 : 94, 66, 28, 18}, showPercent);
+  const char* labels[] = {L3("笔记", "筆記", "Notes"), L3("统计", "統計", "Stats"), L3("视图", "檢視", "Views")};
+  auto caption = [&](int x, int y, int w, const char* label, bool ink, int scale) {
+    if (SETTINGS.systemLanguage == 2) {
+      const int width = (6 * static_cast<int>(strlen(label)) - 1) * scale;
+      if (width <= w) {
+        wordmark(r, x + (w - width) / 2, y + 11, label, ink, scale);
+        return;
+      }
+    }
+    text(r, x, y, w, label, ink, true);
+  };
+  for (int i = 0; i < 3; ++i) {
+    const int x = 243 + 90 * i;
+    const bool active = selected == count + 3 + i;
+    if (active) r.fillRect(x, 5, 86, 90);
+    shelfTool(r, i, x + 19, 9, !active);
+    caption(x, 56, 86, labels[i], !active, 2);
+  }
+
+  auto binding = [&](const RecentBook& b, int x, int y, bool active) {
+    r.drawRect(x, y, 132, 190, active ? 4 : 2, true);
+    r.fillRect(x + 132, y + 5, 5, 185);
+    r.fillRect(x + 5, y + 190, 132, 4);
+    cover(r, b, x + 6, y + 6, 120, 178);
+    if (b.coverBmpPath.empty()) {
+      r.fillRect(x + 17, y + 16, 96, 44, false);
+      text(r, x + 18, y + 19, 99, b.title.c_str(), true, true);
+      r.fillRect(x + 18, y + 133, 99, 32);
+      caption(x + 18, y + 130, 99, L3("无封面", "無封面", "No cover"), false, 2);
+    }
+  };
+  if (count) {
+    const auto& b = books.front();
+    binding(b, 30, 110, selected == 0);
+    text(r, 184, 105, 318, b.title.c_str());
+    text(r, 184, 155, 318, b.author.c_str());
+    if (b.progress >= 0) {
+      text(r, 184, 195, 220, L(Str::kReadingProgressLabel));
+      const auto pct = std::to_string(b.progress) + "%";
+      text(r, 420, 195, 82, pct.c_str(), true, true);
+      progress(r, 184, 233, 318, b.progress);
+    }
+    plaque(r, 184, 251, 280, 48, selected == 0);
+    icon(r, Icon::Book, 199, 259, true, selected != 0);
+    text(r, 236, 256, 213, L3("继续阅读", "繼續閱讀", "Continue"), selected != 0, true);
+  } else {
+    icon(r, Icon::Book, 224, 125, true, true, 5);
+    text(r, 20, 220, 488, L(Str::kNoReadingHistory), true, true);
+    text(r, 20, 260, 488, L3("打开书库开始阅读", "打開書庫開始閱讀", "Open Library to start reading"), true, true);
+  }
+  shelf(r, 314);
+  for (int i = 1; i < count; ++i) {
+    const int x = 29 + (i - 1) * 166;
+    const auto& b = books[i];
+    binding(b, x, 391, selected == i);
+    if (b.progress >= 0 || selected == i) {
+      const auto pct = b.progress >= 0 ? std::to_string(b.progress) + "%" : std::string();
+      r.fillRect(x + 8, 355, 86, 36);
+      text(r, x + 8, 355, 86, pct.c_str(), false, true);
+    }
+    if (selected == i) {
+      r.fillRect(x, 522, 132, 60);
+      text(r, x + 2, 532, 128, b.title.c_str(), false, true);
+    }
+  }
+  shelf(r, 593);
+  for (int i = 0; i < 3; ++i) {
+    const int x = 237 + 22 * i;
+    r.drawRect(x, 625, 11, 11, 2, true);
+    if (selected == i + 1) r.fillRect(x, 625, 11, 11);
+  }
+  const char* names[] = {L(Str::kFileManager), L(Str::kNetworkManage), L(Str::kSystemSettings)};
+  constexpr Icon bottom[] = {Icon::Shelf, Icon::Cast, Icon::Sliders};
+  for (int i = 0; i < 3; ++i) {
+    const int x = 13 + 168 * i;
+    const bool active = selected == count + i;
+    plaque(r, x, 650, 157, 87, active);
+    icon(r, bottom[i], x + 61, 662, true, !active);
+    caption(x + 7, 694, 143, names[i], !active, 3);
+  }
+  if (stats) {
+    r.fillRect(46, 226, 434, 266, false);
+    frame(r, Rect{46, 226, 434, 266}, true);
+    text(r, 60, 246, 404, L(Str::kReadingStats), true, true);
+    hatch(r, 64, 291, 398, 6);
+    text(r, 60, 305, 404, L(Str::kLastReadingTime), true, true);
+    text(r, 60, 343, 404, last, true, true);
+    text(r, 60, 394, 404, L(Str::kTotalReadingTime), true, true);
+    text(r, 60, 432, 404, total, true, true);
   }
 }
