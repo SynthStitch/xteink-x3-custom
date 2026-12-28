@@ -13,7 +13,9 @@ constexpr ThemeMetrics metrics = [] {
 }();
 
 enum class Tab { Books, History, Transfer, Settings, Count };
-enum class Icon { Book, Shelf, Cast, Sliders, Display, Buttons, Clock, Gear, Wifi, Hotspot, Bluetooth, Cloud, Notes };
+// Same order as scripts/generate_crosslink_icons.py.
+enum class Icon { Book, Shelf, Transfer, Sliders, Display, Buttons, Clock, Gear, Wifi, Hotspot, Bluetooth, Cloud, Notes,
+                  History, Computer, Capsule, Catalog, Count };
 struct Dashboard {
   std::string tasks[5];
   int goal = 30;
@@ -33,6 +35,7 @@ class CrossLinkTheme final : public FengyanTheme {
   const bool pixel;
   const bool sigil;
   const bool y2k;
+  void icon(const GfxRenderer& r, CrossLink::Icon id, int x, int y, bool ink = true, int size = 32) const;
   void drawListSelection(const GfxRenderer& r, Rect box) const override;
   void frame(const GfxRenderer& r, Rect box, bool selected) const;
   void cover(const GfxRenderer& r, const RecentBook& book, int x, int y, int width, int height) const;

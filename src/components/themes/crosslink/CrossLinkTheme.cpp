@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cstring>
 #include <ctime>
+#include <iterator>
 #include "Artwork.h"
+#include "Icons.h"
 #include "SigilArt.h"
 #include "Y2K.h"
 #include "I18n.h"
@@ -73,6 +75,31 @@ void shelf(const GfxRenderer& r, int y) {
 }
 }  // namespace
 
+// Each design has its own icon family. Sizes are 32 and 48, plus 80 for Book.
+void CrossLinkTheme::icon(const GfxRenderer& r, Icon id, int x, int y, bool ink, int size) const {
+  const int n = static_cast<int>(id);
+  static_assert(std::size(Icons::pixel16) == static_cast<size_t>(Icon::Count));
+  const uint8_t* bits;
+  if (pixel)
+    bits = Icons::pixel16[n];
+  else if (size == 80)
+    bits = sigil ? Icons::sigil80[0] : y2k ? Icons::y2k80[0] : Icons::classic80[0];
+  else if (size == 48)
+    bits = sigil ? Icons::sigil48[n] : y2k ? Icons::y2k48[n] : Icons::classic48[n];
+  else
+    bits = sigil ? Icons::sigil32[n] : y2k ? Icons::y2k32[n] : Icons::classic32[n];
+  const int grid = pixel ? 16 : size;
+  const int dot = size / grid;
+  auto set = [&](int i, int j) { return bits[(j * grid + i) / 8] & (128 >> (i % 8)); };
+  for (int j = 0; j < grid; ++j) {
+    for (int i = 0; i < grid; ++i) {
+      const int start = i;
+      while (i < grid && set(i, j)) ++i;
+      if (i > start) r.fillRect(x + start * dot, y + j * dot, (i - start) * dot, dot, ink);
+    }
+  }
+}
+
 void CrossLinkTheme::frame(const GfxRenderer& r, Rect b, bool selected) const {
   if (y2k) {
     Tech::box(r, b.x, b.y, b.width, b.height, selected);
@@ -130,7 +157,7 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
   const int width = r.getScreenWidth();
   status(r, Rect{0, 4, width, 40}, nullptr);
   const int span = (width - 2 * margin) / 4;
-  constexpr Icon symbols[] = {Icon::Book, Icon::Shelf, Icon::Cast, Icon::Sliders};
+  constexpr Icon symbols[] = {Icon::Book, Icon::History, Icon::Transfer, Icon::Sliders};
   for (int i = 0; i < 4; i++) {
     const int x = margin + i * span;
     const bool current = i == static_cast<int>(active);
@@ -140,7 +167,7 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
       char number[3];
       snprintf(number, sizeof(number), "%02d", i + 1);
       text(r, x + 7, 52, 41, number, !current);
-      icon(r, symbols[i], x + 64, 54, false, !current);
+      icon(r, symbols[i], x + 64, 54, !current);
       if (current && focused) r.fillRect(x + 6, 87, 38, 4, false);
       continue;
     }
@@ -171,7 +198,7 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
       }
       if (!current) r.fillRect(x, 92, span, 2);
     }
-    icon(r, symbols[i], x + span / 2 - (pixel ? 16 : 20), 54, pixel, current != (pixel || sigil));
+    icon(r, symbols[i], x + span / 2 - (pixel || sigil ? 16 : 20), 54, current != (pixel || sigil));
     if (current && focused) r.fillRect(x + span / 2 - 26, 88, 48, 5, !(pixel || sigil));
   }
   if (y2k && !focused) {
@@ -299,7 +326,7 @@ void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, 
       r.fillRect(margin, y + 8, 5, stride - 19);
     }
     const bool sub = rows[i].subtitle && *rows[i].subtitle;
-    icon(r, rows[i].icon, margin + (sigil ? 23 : 15), y + (stride - 54) / 2, pixel, ink, 3);
+    icon(r, rows[i].icon, margin + (sigil ? 23 : y2k ? 10 : 15), y + (stride - (pixel ? 58 : 52)) / 2, ink, 48);
     const int lineY = y + (stride - (sub ? 76 : 42)) / 2;
     const int labelX = margin + (sigil ? 80 : 77);
     const int labelWidth = w - (sigil || y2k ? 122 : 92);
@@ -339,7 +366,7 @@ void CrossLinkTheme::cover(const GfxRenderer& r, const RecentBook& book, int x, 
     stamp<184>(r, Art::arc, x + (w - 92) / 2, y + h / 2 - 35, false, 2);
     return;
   }
-  icon(r, Icon::Book, x + w / 2 - 24, y + h / 2 - 24, pixel, true, 3);
+  icon(r, Icon::Book, x + w / 2 - 24, y + h / 2 - 24, true, 48);
 }
 
 void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected,
@@ -375,7 +402,7 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     if (pixel) shelf(r, 369);
   } else {
     frame(r, Rect{margin, cardTop, w - 4, 218}, false);
-    icon(r, Icon::Book, r.getScreenWidth() / 2 - 40, 177, pixel, true, 5);
+    icon(r, Icon::Book, r.getScreenWidth() / 2 - 40, 177, true, 80);
     text(r, margin, 273, w, L(Str::kNoReadingHistory), true, true);
     text(r, margin, 316, w, L3("打开书库开始阅读", "打開書庫開始閱讀", "Open Library to start reading"), true, true);
   }
@@ -411,7 +438,7 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     }
   }
   const char* shortcuts[] = {L(Str::kFileManager), L(Str::kNetworkManage), L(Str::kSystemSettings)};
-  const Icon icons[] = {Icon::Shelf, Icon::Cast, Icon::Sliders};
+  const Icon icons[] = {Icon::Shelf, Icon::Transfer, Icon::Sliders};
   for (int i = 0; i < 3; i++) {
     const int x = margin + i * col;
     const int top = pixel ? 624 : 687;
@@ -423,7 +450,7 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
       r.fillRoundedRect(x, top, col - 10, h, pixel ? 2 : 8, Color::Black);
     else
       frame(r, Rect{x, top, col - 10, h}, false);
-    if (pixel) icon(r, icons[i], x + (col - 10) / 2 - 16, top + 4, true, !active);
+    if (pixel) icon(r, icons[i], x + (col - 10) / 2 - 16, top + 4, !active);
     text(r, x + 3, top + (pixel ? 37 : 7), col - 16, shortcuts[i], !active, true);
   }
 }
@@ -542,7 +569,7 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
     } else {
       text(r, 50, 241, 314, L3("时钟未设置", "時鐘未設定", "Clock unset"));
     }
-    icon(r, Icon::Book, 50, 282, pixel);
+    icon(r, Icon::Book, 50, 282);
     text(r, 94, 279, 370, L3("打开阅读页", "打開閱讀頁", "Open reading view"));
   }
 
@@ -578,7 +605,7 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
   text(r, 46, 553, 185, amount.c_str());
   progress(r, 46, 588, 185, seconds < 0 ? 0 : seconds * 100 / (60 * data.goal));
 
-  icon(r, Icon::Notes, 271, 372, pixel);
+  icon(r, Icon::Notes, 271, 372);
   text(r, 311, 370, 166, L3("今日待办", "今日待辦", "Today"));
   int y = 410;
   for (const auto &task : data.tasks) {
@@ -601,7 +628,7 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
       r.fillRoundedRect(x, 618, w, 66, radius, Color::Black);
     else
       panel(x, 618, w, 66);
-    icon(r, icons[i], x + (i == 2 ? 14 : 27), 625, pixel, !active, 3);
+    icon(r, icons[i], x + (i == 2 ? 14 : 27), 627, !active, 48);
     if (i == 2) text(r, x + 68, 632, 145, L3("云服务", "雲服務", "Cloud"), !active, true);
   }
 }
@@ -675,10 +702,10 @@ void CrossLinkTheme::drawShelf(const GfxRenderer& r, const std::vector<RecentBoo
       progress(r, 184, 233, 318, b.progress);
     }
     plaque(r, 184, 251, 280, 48, selected == 0);
-    icon(r, Icon::Book, 199, 259, true, selected != 0);
+    icon(r, Icon::Book, 199, 259, selected != 0);
     text(r, 236, 256, 213, L3("继续阅读", "繼續閱讀", "Continue"), selected != 0, true);
   } else {
-    icon(r, Icon::Book, 224, 125, true, true, 5);
+    icon(r, Icon::Book, 224, 125, true, 80);
     text(r, 20, 220, 488, L(Str::kNoReadingHistory), true, true);
     text(r, 20, 260, 488, L3("打开书库开始阅读", "打開書庫開始閱讀", "Open Library to start reading"), true, true);
   }
@@ -704,12 +731,12 @@ void CrossLinkTheme::drawShelf(const GfxRenderer& r, const std::vector<RecentBoo
     if (selected == i + 1) r.fillRect(x, 625, 11, 11);
   }
   const char* names[] = {L(Str::kFileManager), L(Str::kNetworkManage), L(Str::kSystemSettings)};
-  constexpr Icon bottom[] = {Icon::Shelf, Icon::Cast, Icon::Sliders};
+  constexpr Icon bottom[] = {Icon::Shelf, Icon::Transfer, Icon::Sliders};
   for (int i = 0; i < 3; ++i) {
     const int x = 13 + 168 * i;
     const bool active = selected == count + i;
     plaque(r, x, 650, 157, 87, active);
-    icon(r, bottom[i], x + 61, 662, true, !active);
+    icon(r, bottom[i], x + 61, 662, !active);
     caption(x + 7, 694, 143, names[i], !active, 3);
   }
   if (stats) {

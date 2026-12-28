@@ -102,7 +102,7 @@ struct HomeMenu {
         title = L(Str::kNetworkManage);
         add(Action::Wifi, {Icon::Wifi, L3("连接网络", "連接網絡", "Connect to WiFi"),
                            L3("通过网络传书", "透過網絡傳書", "Use an existing network")});
-        add(Action::Calibre, {Icon::Shelf, L3("Calibre 无线传输", "Calibre 無線傳輸", "Calibre wireless"),
+        add(Action::Calibre, {Icon::Computer, L3("Calibre 无线传输", "Calibre 無線傳輸", "Calibre wireless"),
                               L3("从 Calibre 接收书籍", "從 Calibre 接收書籍", "Receive books from Calibre")});
         add(Action::Hotspot, {Icon::Hotspot, L3("热点传输", "熱點傳輸", "Hotspot"),
                               L3("创建无线热点传书", "建立無線熱點傳書", "Start a WiFi hotspot")});
@@ -112,10 +112,10 @@ struct HomeMenu {
         add(Action::Nutstore,
             {Icon::Cloud, L(Str::kJianGuoDisk), *SETTINGS.jgUsername ? cloud : L(Str::kJianGuoConfig)});
         add(Action::Capsule,
-            {Icon::Cloud, L(Str::kDataCapsule), *SETTINGS.dcUsername ? cloud : L(Str::kDataCapsuleConfig)});
+            {Icon::Capsule, L(Str::kDataCapsule), *SETTINGS.dcUsername ? cloud : L(Str::kDataCapsuleConfig)});
         if (opds)
           add(Action::Opds,
-              {Icon::Shelf, L(Str::kOPDSBrowser), L3("浏览在线书库", "瀏覽線上書庫", "Browse the catalog")});
+              {Icon::Catalog, L(Str::kOPDSBrowser), L3("浏览在线书库", "瀏覽線上書庫", "Browse the catalog")});
         break;
       }
       case Tab::Settings:
