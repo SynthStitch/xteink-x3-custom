@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CrossLink - 文件管理</title>
+  <title data-en="CrossLink - Library">CrossLink - 文件管理</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -623,39 +623,40 @@
       }
     }
   </style>
+<script src="/i18n.js"></script>
 </head>
 <body>
 <div class="nav-links">
-  <a href="/">首页</a>
-  <a href="/files">文件管理</a>
-  <a href="/settings">设置</a>
+  <a href="/" data-en="Home">首页</a>
+  <a href="/files" data-en="Library">文件管理</a>
+  <a href="/settings" data-en="Settings">设置</a>
 </div>
 
 <div class="page-header">
   <div class="page-header-left">
-    <h1>📁 文件管理</h1>
+    <h1 data-en="📁 Library">📁 文件管理</h1>
     <div class="breadcrumb-inline" id="directory-breadcrumbs"></div>
   </div>
 
   <div class="action-buttons">
-    <button class="action-btn upload-action-btn" onclick="openUploadModal()">📤 上传</button>
-    <button class="action-btn folder-action-btn" onclick="openFolderModal()">📁 新建文件夹</button>
+    <button class="action-btn upload-action-btn" onclick="openUploadModal()" data-en="📤 Upload">📤 上传</button>
+    <button class="action-btn folder-action-btn" onclick="openFolderModal()" data-en="📁 New folder">📁 新建文件夹</button>
   </div>
 </div>
 
 <!-- Failed Uploads Banner -->
 <div class="failed-uploads-banner" id="failedUploadsBanner">
   <div class="failed-uploads-header">
-    <h3 class="failed-uploads-title">⚠️ 部分文件上传失败</h3>
+    <h3 class="failed-uploads-title" data-en="⚠️ Some uploads failed">⚠️ 部分文件上传失败</h3>
     <button class="dismiss-btn" onclick="dismissFailedUploads()" title="Dismiss">&times;</button>
   </div>
   <div id="failedFilesList"></div>
-  <button class="retry-all-btn" onclick="retryAllFailedUploads()">重试所有失败上传</button>
+  <button class="retry-all-btn" onclick="retryAllFailedUploads()" data-en="Retry all failed uploads">重试所有失败上传</button>
 </div>
 
 <div class="card">
   <div class="contents-header">
-    <h2 class="contents-title">目录内容</h2>
+    <h2 class="contents-title" data-en="Contents">目录内容</h2>
     <span class="summary-inline" id="folder-summary"></span>
   </div>
 
@@ -667,7 +668,7 @@
 </div>
 
 <div class="card">
-  <p style="text-align: center; color: #95a5a6; margin: 0;">
+  <p style="text-align: center; color: #95a5a6; margin: 0;" data-en="CrossLink e-reader">
     CrossLink 电子书阅读器
   </p>
 </div>
@@ -676,11 +677,11 @@
 <div class="modal-overlay" id="uploadModal">
   <div class="modal">
     <button class="modal-close" onclick="closeUploadModal()">&times;</button>
-    <h3>📤 上传文件</h3>
+    <h3 data-en="📤 Upload files">📤 上传文件</h3>
     <div class="upload-form">
-      <p class="file-info">选择文件上传到 <strong id="uploadPathDisplay"></strong></p>
+      <p class="file-info"><span data-en="Upload files to">选择文件上传到</span> <strong id="uploadPathDisplay"></strong></p>
       <input type="file" id="fileInput" onchange="validateFile()" multiple>
-      <button id="uploadBtn" class="upload-btn" onclick="uploadFile()" disabled>上传</button>
+      <button id="uploadBtn" class="upload-btn" onclick="uploadFile()" disabled data-en="Upload">上传</button>
       <div id="progress-container">
         <div id="progress-bar"><div id="progress-fill"></div></div>
         <div id="progress-text"></div>
@@ -693,11 +694,11 @@
 <div class="modal-overlay" id="folderModal">
   <div class="modal">
     <button class="modal-close" onclick="closeFolderModal()">&times;</button>
-    <h3>📁 新建文件夹</h3>
+    <h3 data-en="📁 New folder">📁 新建文件夹</h3>
     <div class="folder-form">
-      <p class="file-info">在 <strong id="folderPathDisplay"></strong> 创建新文件夹</p>
-      <input type="text" id="folderName" class="folder-input" placeholder="文件夹名称...">
-      <button class="folder-btn" onclick="createFolder()">创建文件夹</button>
+      <p class="file-info"><span data-en="Create a folder in">在</span> <strong id="folderPathDisplay"></strong> <span data-en="">创建新文件夹</span></p>
+      <input type="text" id="folderName" class="folder-input" placeholder="文件夹名称..." data-en-placeholder="Folder name...">
+      <button class="folder-btn" onclick="createFolder()" data-en="Create folder">创建文件夹</button>
     </div>
   </div>
 </div>
@@ -706,15 +707,15 @@
 <div class="modal-overlay" id="deleteModal">
   <div class="modal">
     <button class="modal-close" onclick="closeDeleteModal()">&times;</button>
-    <h3>🗑️ 删除项目</h3>
+    <h3 data-en="🗑️ Delete item">🗑️ 删除项目</h3>
     <div class="folder-form">
-      <p class="delete-warning">⚠️ 此操作不可撤销！</p>
-      <p class="file-info">确定要删除：</p>
+      <p class="delete-warning" data-en="⚠️ This can't be undone!">⚠️ 此操作不可撤销！</p>
+      <p class="file-info" data-en="Delete this item?">确定要删除：</p>
       <p class="delete-item-name" id="deleteItemName"></p>
       <input type="hidden" id="deleteItemPath">
       <input type="hidden" id="deleteItemType">
-      <button class="delete-btn-confirm" onclick="confirmDelete()">删除</button>
-      <button class="delete-btn-cancel" onclick="closeDeleteModal()">取消</button>
+      <button class="delete-btn-confirm" onclick="confirmDelete()" data-en="Delete">删除</button>
+      <button class="delete-btn-cancel" onclick="closeDeleteModal()" data-en="Cancel">取消</button>
     </div>
   </div>
 </div>
@@ -723,13 +724,13 @@
 <div class="modal-overlay" id="renameModal">
   <div class="modal">
     <button class="modal-close" onclick="closeRenameModal()">&times;</button>
-    <h3>✏️ 重命名</h3>
+    <h3 data-en="✏️ Rename">✏️ 重命名</h3>
     <div class="folder-form">
-      <p class="file-info">重命名 <strong id="renameItemName"></strong></p>
-      <input type="text" id="renameNewName" class="folder-input" placeholder="新文件名...">
+      <p class="file-info"><span data-en="Rename">重命名</span> <strong id="renameItemName"></strong></p>
+      <input type="text" id="renameNewName" class="folder-input" placeholder="新文件名..." data-en-placeholder="New name...">
       <input type="hidden" id="renameItemPath">
-      <button class="rename-btn-confirm" onclick="confirmRename()">重命名</button>
-      <button class="delete-btn-cancel" onclick="closeRenameModal()">取消</button>
+      <button class="rename-btn-confirm" onclick="confirmRename()" data-en="Rename">重命名</button>
+      <button class="delete-btn-cancel" onclick="closeRenameModal()" data-en="Cancel">取消</button>
     </div>
   </div>
 </div>
@@ -738,14 +739,14 @@
 <div class="modal-overlay" id="moveModal">
   <div class="modal">
     <button class="modal-close" onclick="closeMoveModal()">&times;</button>
-    <h3>📂 移动文件</h3>
+    <h3 data-en="📂 Move file">📂 移动文件</h3>
     <div class="folder-form">
-      <p class="file-info">移动 <strong id="moveItemName"></strong></p>
-      <input type="text" id="moveDestPath" class="folder-input" list="moveFolderOptions" placeholder="/目标/文件夹">
+      <p class="file-info"><span data-en="Move">移动</span> <strong id="moveItemName"></strong></p>
+      <input type="text" id="moveDestPath" class="folder-input" list="moveFolderOptions" placeholder="/目标/文件夹" data-en-placeholder="/target/folder">
       <datalist id="moveFolderOptions"></datalist>
       <input type="hidden" id="moveItemPath">
-      <button class="move-btn-confirm" onclick="confirmMove()">移动</button>
-      <button class="delete-btn-cancel" onclick="closeMoveModal()">取消</button>
+      <button class="move-btn-confirm" onclick="confirmMove()" data-en="Move">移动</button>
+      <button class="delete-btn-cancel" onclick="closeMoveModal()" data-en="Cancel">取消</button>
     </div>
   </div>
 </div>
@@ -807,7 +808,7 @@
       files = await response.json();
     } catch (e) {
       console.error(e);
-      fileTable.innerHTML = '<div class="no-files">加载文件时发生错误</div>';
+      fileTable.innerHTML = '<div class="no-files">' + T('加载文件时发生错误', 'Could not load files') + '</div>';
       return;
     }
 
@@ -818,13 +819,13 @@
       totalSize += file.size;
     });
 
-    document.getElementById('folder-summary').innerHTML = `${folderCount} 个文件夹，${files.length - folderCount} 个文件，${formatFileSize(totalSize)}`;
+    document.getElementById('folder-summary').innerHTML = T(`${folderCount} 个文件夹，${files.length - folderCount} 个文件，`, `Folders: ${folderCount}, files: ${files.length - folderCount}, `) + formatFileSize(totalSize);
 
     if (files.length === 0) {
-      fileTable.innerHTML = '<div class="no-files">此文件夹为空</div>';
+      fileTable.innerHTML = '<div class="no-files">' + T('此文件夹为空', 'This folder is empty') + '</div>';
     } else {
       let fileTableContent = '<table class="file-table">';
-      fileTableContent += '<tr><th>名称</th><th>类型</th><th>大小</th><th class="actions-col">操作</th></tr>';
+      fileTableContent += `<tr><th>${T('名称', 'Name')}</th><th>${T('类型', 'Type')}</th><th>${T('大小', 'Size')}</th><th class="actions-col">${T('操作', 'Actions')}</th></tr>`;
 
       const sortedFiles = files.sort((a, b) => {
         // Directories first, then epub files, then other files, alphabetically within each group
@@ -842,10 +843,10 @@
           folderPath += file.name;
 
           fileTableContent += '<tr class="folder-row">';
-          fileTableContent += `<td><span class="file-icon">📁</span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link">${escapeHtml(file.name)}</a><span class="folder-badge">文件夹</span></td>`;
-          fileTableContent += '<td>文件夹</td>';
+          fileTableContent += `<td><span class="file-icon">📁</span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link">${escapeHtml(file.name)}</a><span class="folder-badge">${T('文件夹', 'Folder')}</span></td>`;
+          fileTableContent += `<td>${T('文件夹', 'Folder')}</td>`;
           fileTableContent += '<td>-</td>';
-          fileTableContent += `<td class="actions-col"><div class="action-icon-group"><button class="delete-btn" onclick="openDeleteModal('${file.name.replaceAll("'", "\\'")}', '${folderPath.replaceAll("'", "\\'")}', true)" title="删除文件夹">🗑️</button></div></td>`;
+          fileTableContent += `<td class="actions-col"><div class="action-icon-group"><button class="delete-btn" onclick="openDeleteModal('${file.name.replaceAll("'", "\\'")}', '${folderPath.replaceAll("'", "\\'")}', true)" title="${T('删除文件夹', 'Delete folder')}">🗑️</button></div></td>`;
           fileTableContent += '</tr>';
         } else {
           let filePath = currentPath;
@@ -859,9 +860,9 @@
           fileTableContent += `<td>${file.name.split('.').pop().toUpperCase()}</td>`;
           fileTableContent += `<td>${formatFileSize(file.size)}</td>`;
           fileTableContent += `<td class="actions-col"><div class="action-icon-group">`;
-          fileTableContent += `<button class="move-btn" onclick="openMoveModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}' )" title="移动文件">📂</button>`;
-          fileTableContent += `<button class="rename-btn" onclick="openRenameModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}' )" title="重命名">✏️</button>`;
-          fileTableContent += `<button class="delete-btn" onclick="openDeleteModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}', false)" title="删除文件">🗑️</button>`;
+          fileTableContent += `<button class="move-btn" onclick="openMoveModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}' )" title="${T('移动文件', 'Move file')}">📂</button>`;
+          fileTableContent += `<button class="rename-btn" onclick="openRenameModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}' )" title="${T('重命名', 'Rename')}">✏️</button>`;
+          fileTableContent += `<button class="delete-btn" onclick="openDeleteModal('${file.name.replaceAll("'", "\\'")}', '${filePath.replaceAll("'", "\\'")}', false)" title="${T('删除文件', 'Delete file')}">🗑️</button>`;
           fileTableContent += `</div></td>`;
           fileTableContent += '</tr>';
         }
@@ -1077,7 +1078,7 @@ function uploadFile() {
       // All files processed - show summary
       if (failedFiles.length === 0) {
         progressFill.style.backgroundColor = '#4caf50';
-        progressText.textContent = '全部上传完成！';
+        progressText.textContent = T('全部上传完成！', 'All uploads complete!');
         setTimeout(() => {
           closeUploadModal();
           hydrate();
@@ -1085,7 +1086,7 @@ function uploadFile() {
       } else {
         progressFill.style.backgroundColor = '#e74c3c';
         const failedList = failedFiles.map(f => f.name).join(', ');
-        progressText.textContent = `${files.length - failedFiles.length}/${files.length} 个已上传。失败：${failedList}`;
+        progressText.textContent = `${files.length - failedFiles.length}/${files.length} ${T('个已上传。失败：', 'uploaded. Failed: ')}${failedList}`;
         failedUploadsGlobal = failedFiles;
         setTimeout(() => {
           closeUploadModal();
@@ -1100,13 +1101,13 @@ function uploadFile() {
     progressFill.style.width = '0%';
     progressFill.style.backgroundColor = '#27ae60';
     const methodText = useWebSocket ? ' [WS]' : ' [HTTP]';
-    progressText.textContent = `正在上传 ${file.name} (${currentIndex + 1}/${files.length})${methodText}`;
+    progressText.textContent = `${T('正在上传', 'Uploading')} ${file.name} (${currentIndex + 1}/${files.length})${methodText}`;
 
     const onProgress = (loaded, total) => {
       const percent = Math.round((loaded / total) * 100);
       progressFill.style.width = percent + '%';
       const speed = ''; // Could calculate speed here
-      progressText.textContent = `正在上传 ${file.name} (${currentIndex + 1}/${files.length})${methodText} — ${percent}%`;
+      progressText.textContent = `${T('正在上传', 'Uploading')} ${file.name} (${currentIndex + 1}/${files.length})${methodText} — ${percent}%`;
     };
 
     const onComplete = () => {

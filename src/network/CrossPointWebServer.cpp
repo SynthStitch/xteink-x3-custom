@@ -132,6 +132,7 @@ void CrossPointWebServer::begin() {
   Serial.printf("[%lu] [WEB] Setting up routes...\n", millis());
   server->on("/", HTTP_GET, [this] { handleRoot(); });
   server->on("/files", HTTP_GET, [this] { handleFileList(); });
+  server->on("/i18n.js", HTTP_GET, [this] { handleI18nScript(); });
 
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
@@ -299,6 +300,24 @@ void CrossPointWebServer::handleRoot() const {
   // 使用 send_P 发送 PROGMEM 中的内容，避免 String 转换失败
   server->send_P(200, "text/html", HomePageHtml);
   Serial.printf("[%lu] [WEB] Served root page\n", millis());
+}
+
+// Web pages are written in Chinese; elements carry their English text in data-en / data-en-placeholder
+// and scripts call T(zh, en). This script applies the device language.
+static const char I18N_SCRIPT[] PROGMEM = R"js(
+function T(zh, en) { return UI_EN ? en : zh; }
+if (UI_EN) document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('[data-en]').forEach(function(e) { e.textContent = e.dataset.en; });
+  document.querySelectorAll('[data-en-placeholder]').forEach(function(e) { e.placeholder = e.dataset.enPlaceholder; });
+});
+)js";
+
+void CrossPointWebServer::handleI18nScript() const {
+  const bool english = SETTINGS.systemLanguage != CrossPointSettings::LANG_ZH_CN &&
+                       SETTINGS.systemLanguage != CrossPointSettings::LANG_ZH_TW;
+  server->sendHeader("Cache-Control", "no-store");  // the language can change between visits
+  server->send(200, "application/javascript",
+               String(english ? "const UI_EN = true;" : "const UI_EN = false;") + FPSTR(I18N_SCRIPT));
 }
 
 void CrossPointWebServer::handleNotFound() const {
