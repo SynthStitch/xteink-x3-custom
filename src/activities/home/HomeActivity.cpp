@@ -18,6 +18,7 @@
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "ReadingStatsStore.h"
 #include "BookmarkStore.h"
 #include "components/UITheme.h"
 #include "components/themes/BaseTheme.h"
@@ -146,6 +147,7 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
     // 读取书籍进度
     book.progress = loadBookProgress(book.path);
 
+    if (book.title.empty()) book.title = book.path.substr(book.path.find_last_of('/') + 1);
     recentBooks.push_back(book);
   }
 }
@@ -192,13 +194,13 @@ int HomeActivity::loadBookProgress(const std::string& path) {
     if (SdMan.openFileForRead("HAP", progressPath, f)) {
       uint8_t data[8];
       if (f.read(data, 8) >= 4) {
-        int currentPage = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+        const uint32_t currentPage = data[0] | (data[1] << 8) | (data[2] << 16) | (uint32_t(data[3]) << 24);
         f.close();
         
         // XTC 总页数需要从文件读取
-        int totalPages = xtc.getPageCount();
+        const uint32_t totalPages = xtc.load() ? xtc.getPageCount() : 0;
         if (totalPages > 0) {
-          return std::min(100, (currentPage * 100) / totalPages);
+          return std::min<uint64_t>(100, (uint64_t(currentPage) * 100) / totalPages);
         }
       }
       f.close();
@@ -291,6 +293,11 @@ void HomeActivity::onEnter() {
 
   auto metrics = UITheme::getInstance().getMetrics();
   loadRecentBooks(metrics.homeRecentBooksCount);
+  if (UITheme::getInstance().crossLink()) {
+    const int row = menu.selected;
+    menu.open(menu.tab, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    if (row >= 0 && row < menu.count) menu.selected = row;
+  }
 
   // Trigger first update
   updateRequired = true;
@@ -464,6 +471,11 @@ void HomeActivity::loop() {
     }
     return;
   }
+  if (UITheme::getInstance().crossLink()) {
+    handleTabs();
+    return;
+  }
+
   const bool prevPressed = mappedInput.wasPressed(MappedInputManager::Button::Up) ||
                            mappedInput.wasPressed(MappedInputManager::Button::Left);
   const bool nextPressed = mappedInput.wasPressed(MappedInputManager::Button::Down) ||
@@ -511,6 +523,62 @@ void HomeActivity::loop() {
     selectorIndex = (selectorIndex + 1) % menuCount;
     updateRequired = true;
   }
+}
+
+void HomeActivity::handleTabs() {
+  using Button = MappedInputManager::Button;
+  using namespace CrossLink;
+  const bool back = mappedInput.wasPressed(Button::Back);
+  const bool ok = mappedInput.wasReleased(Button::Confirm);
+  const bool prev = mappedInput.wasPressed(Button::Left) || mappedInput.wasPressed(Button::Up);
+  const bool next = mappedInput.wasPressed(Button::Right) || mappedInput.wasPressed(Button::Down);
+  if (!(back || ok || prev || next)) return;
+
+  xSemaphoreTake(renderingMutex, portMAX_DELAY);
+  if (back) {
+    if (menu.selected < 0) menu.open(Tab::Books, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    else menu.selected = -1;
+  } else if (ok && menu.selected < 0) {
+    menu.selected = 0;
+  } else if (ok) {
+    const int row = menu.selected;
+    const Action action = menu.actions[row];
+    if (action == Action::ShowTransfer || action == Action::ShowSettings) {
+      menu.open(action == Action::ShowTransfer ? Tab::Transfer : Tab::Settings, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    } else {
+      // A callback may tear down this activity and wait for its render task.
+      xSemaphoreGive(renderingMutex);
+      switch (action) {
+        case Action::Resume: onSelectBook(recentBooks[row].path, recentBooks[row].originalSourcePath); break;
+        case Action::Library: onMyLibraryOpen(); break;
+        case Action::History: onRecentsOpen(); break;
+        case Action::Notes: onBookmarkNotesOpen(); break;
+        case Action::Opds: onOpdsBrowserOpen(); break;
+        case Action::Nutstore: onJianGuoYunOpen(); break;
+        case Action::Capsule: onDataCapsuleOpen(); break;
+        default: openSection(action, row); break;
+      }
+      return;
+    }
+  } else {
+    menu.move(prev ? -1 : 1, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+  }
+  updateRequired = true;
+  xSemaphoreGive(renderingMutex);
+}
+
+void HomeActivity::drawDashboard(const CrossLinkTheme& theme) {
+  theme.drawTabs(renderer, menu.tab, menu.selected < 0, menu.title);
+  if (menu.tab == CrossLink::Tab::Books) {
+    const auto last = ReadingStatsStore::formatReadingTime(READING_STATS.getSessionReadingTime());
+    const auto total = ReadingStatsStore::formatReadingTime(READING_STATS.getTotalReadingTime());
+    theme.drawBooks(renderer, recentBooks, menu.selected, currentQuote.c_str(), last.c_str(), total.c_str());
+  } else {
+    theme.drawRows(renderer, menu.rows.data(), menu.count, menu.selected);
+  }
+  auto hints = mappedInput.mapLabels(L(Str::kBack), L(Str::kConfirm), L(Str::kUp), L(Str::kDown));
+  theme.drawButtonHints(renderer, hints.btn1, hints.btn2, hints.btn3, hints.btn4);
+  renderer.displayBuffer();
 }
 
 void HomeActivity::displayTaskLoop() {
@@ -593,6 +661,13 @@ void HomeActivity::render() {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
+  if (const auto* theme = UITheme::getInstance().crossLink()) {
+    if (menu.tab == CrossLink::Tab::Books && !recentsLoaded) {
+      loadRecentCovers(metrics.homeCoverWidth, metrics.homeCoverThumbHeight);
+    }
+    drawDashboard(*theme);
+    return;
+  }
   // Only restore the saved cover buffer when covers don't need re-rendering.
   // If coverRendered=false the saved buffer is stale (e.g. contains the "no cover" black block
   // from a previous render before the thumbnail was generated). Restoring it would pollute the

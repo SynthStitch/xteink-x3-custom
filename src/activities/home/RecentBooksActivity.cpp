@@ -91,7 +91,9 @@ void RecentBooksActivity::loop() {
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     onGoHome();
+    return;
   }
+  if (recentBooks.empty()) return;
 
   int listSize = static_cast<int>(recentBooks.size());
   if (upReleased) {

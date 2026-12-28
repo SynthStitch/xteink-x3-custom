@@ -9,6 +9,7 @@
 
 #include "../Activity.h"
 #include "./MyLibraryActivity.h"
+#include "HomeMenu.h"
 #include "../../RecentBooksStore.h"
 
 struct Rect;
@@ -17,6 +18,10 @@ class HomeActivity final : public Activity {
   TaskHandle_t displayTaskHandle = nullptr;
   SemaphoreHandle_t renderingMutex = nullptr;
   int selectorIndex = 0;
+  CrossLink::HomeMenu menu;
+  const std::function<void(CrossLink::Action, int)> openSection;
+  void handleTabs();
+  void drawDashboard(const CrossLinkTheme& theme);
   bool updateRequired = false;
   bool recentsLoading = false;
   bool recentsLoaded = false;
@@ -67,8 +72,11 @@ class HomeActivity final : public Activity {
                         const std::function<void()>& onSettingsOpen, const std::function<void()>& onFileTransferOpen,
                         const std::function<void()>& onOpdsBrowserOpen, const std::function<void()>& onJianGuoYunOpen,
                         const std::function<void()>& onDataCapsuleOpen,
-                        const std::function<void()>& onBookmarkNotesOpen)
+                        const std::function<void()>& onBookmarkNotesOpen,
+                        const std::function<void(CrossLink::Action, int)>& openSection,
+                        CrossLink::Tab tab, int row)
       : Activity("Home", renderer, mappedInput),
+        openSection(openSection),
         onSelectBook(onSelectBook),
         onMyLibraryOpen(onMyLibraryOpen),
         onRecentsOpen(onRecentsOpen),
@@ -77,7 +85,10 @@ class HomeActivity final : public Activity {
         onOpdsBrowserOpen(onOpdsBrowserOpen),
         onJianGuoYunOpen(onJianGuoYunOpen),
         onDataCapsuleOpen(onDataCapsuleOpen),
-        onBookmarkNotesOpen(onBookmarkNotesOpen) {}
+        onBookmarkNotesOpen(onBookmarkNotesOpen) {
+    menu.tab = tab;
+    menu.selected = row;
+  }
   void onEnter() override;
   void onExit() override;
   void loop() override;

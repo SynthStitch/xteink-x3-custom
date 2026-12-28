@@ -27,6 +27,8 @@
 #include "SettingsLists.h"
 #include "activities/home/HomeActivity.h"
 
+using CrossLink::Group;
+
 // 引入版本号宏
 #ifndef CROSSPOINT_VERSION
 #define CROSSPOINT_VERSION "unknown"
@@ -56,9 +58,15 @@ void SettingsActivity::onEnter() {
   selectedCategoryIndex = 0;
   selectedSettingIndex = 0;
 
-  // Initialize with first category (Display)
-  currentSettings = &displaySettings;
-  settingsCount = static_cast<int>(displaySettings.size());
+  // Legacy home opens the category strip. A CrossLink group opens directly on its first item.
+  switch (group) {
+    case Group::Buttons: currentSettings = &controlsSettings; break;
+    case Group::Time: currentSettings = &timeSettings; break;
+    case Group::System: currentSettings = &systemSettings; break;
+    default: currentSettings = &displaySettings; break;
+  }
+  settingsCount = static_cast<int>(currentSettings->size());
+  if (group != Group::Count && settingsCount) selectedSettingIndex = 1;
 
   // Trigger first update
   updateRequired = true;
@@ -74,7 +82,7 @@ void SettingsActivity::onEnter() {
 void SettingsActivity::buildSettingsLists() {
   // Build per-category vectors from the shared settings list
   displaySettings.clear();
-  readerSettings.clear();
+  timeSettings.clear();
   controlsSettings.clear();
   systemSettings.clear();
 
@@ -85,7 +93,12 @@ void SettingsActivity::buildSettingsLists() {
     } else if (strcmp(setting.category, "Controls") == 0) {
       controlsSettings.push_back(std::move(setting));
     } else if (strcmp(setting.category, "System") == 0) {
-      systemSettings.push_back(std::move(setting));
+      if (group != Group::Count && (setting.valuePtr == &CrossPointSettings::autoSyncTimeOnBoot ||
+                                    setting.valuePtr == &CrossPointSettings::sleepTimeout)) {
+        timeSettings.push_back(std::move(setting));
+      } else {
+        systemSettings.push_back(std::move(setting));
+      }
     }
     // Web-only categories (Reader, KOReader Sync, OPDS Browser) are skipped for device UI
   }
@@ -145,6 +158,7 @@ void SettingsActivity::buildSettingsLists() {
   if (currentSettings) {
     settingsCount = static_cast<int>(currentSettings->size());
     if (selectedSettingIndex < 0 || selectedSettingIndex > settingsCount) selectedSettingIndex = 0;
+    if (group != Group::Count && !selectedSettingIndex && settingsCount) selectedSettingIndex = 1;
   }
 }
 
@@ -181,7 +195,7 @@ void SettingsActivity::loop() {
 
   // Handle actions with early return
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    if (selectedSettingIndex == 0) {
+    if (group == Group::Count && selectedSettingIndex == 0) {
       selectedCategoryIndex = (selectedCategoryIndex < categoryCount - 1) ? (selectedCategoryIndex + 1) : 0;
       hasChangedCategory = true;
       updateRequired = true;
@@ -204,6 +218,15 @@ void SettingsActivity::loop() {
   const bool leftReleased = mappedInput.wasReleased(MappedInputManager::Button::Left);
   const bool rightReleased = mappedInput.wasReleased(MappedInputManager::Button::Right);
   const bool changeTab = mappedInput.getHeldTime() > changeTabsMs;
+
+  if (group != Group::Count) {
+    if (settingsCount && (upReleased || downReleased || leftReleased || rightReleased)) {
+      const int delta = (upReleased || leftReleased) ? -1 : 1;
+      selectedSettingIndex = 1 + (selectedSettingIndex - 1 + settingsCount + delta) % settingsCount;
+      updateRequired = true;
+    }
+    return;
+  }
 
   // Handle navigation
   if (upReleased && changeTab) {
@@ -492,30 +515,41 @@ void SettingsActivity::render() const {
 
   auto metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L(Str::kSystemSettings));
-
-  std::vector<TabInfo> tabs;
-  tabs.reserve(categoryCount);
-  for (int i = 0; i < categoryCount; i++) {
-    const char* tabName;
-    switch (i) {
-      case 0: tabName = L(Str::kCategoryDisplay); break;
-      case 1: tabName = L(Str::kCategoryControls); break;
-      case 2: tabName = L(Str::kCategorySystem); break;
-      default: tabName = ""; break;
+  int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+  int bottom = metrics.buttonHintsHeight + metrics.verticalSpacing;
+  if (group != Group::Count) {
+    const char* title = CrossLink::groupRow(group).title;
+    if (const auto* theme = UITheme::getInstance().crossLink()) {
+      theme->drawTabs(renderer, CrossLink::Tab::Settings, false, title);
+      contentTop = 150;
+      bottom = 88;
+    } else {
+      GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title);
     }
-    tabs.push_back({tabName, selectedCategoryIndex == i});
-  }
-  GUI.drawTabBar(renderer, Rect{0, metrics.topPadding + metrics.headerHeight + 4, pageWidth, metrics.tabBarHeight}, tabs,
-                 selectedSettingIndex == 0);
+  } else {
+    contentTop += metrics.tabBarHeight;
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L(Str::kSystemSettings));
 
+    std::vector<TabInfo> tabs;
+    tabs.reserve(categoryCount);
+    for (int i = 0; i < categoryCount; i++) {
+      const char* tabName;
+      switch (i) {
+        case 0: tabName = L(Str::kCategoryDisplay); break;
+        case 1: tabName = L(Str::kCategoryControls); break;
+        case 2: tabName = L(Str::kCategorySystem); break;
+        default: tabName = ""; break;
+      }
+      tabs.push_back({tabName, selectedCategoryIndex == i});
+    }
+    GUI.drawTabBar(renderer, Rect{0, metrics.topPadding + metrics.headerHeight + 4, pageWidth, metrics.tabBarHeight}, tabs,
+                   selectedSettingIndex == 0);
+  }
 
   const auto& settings = *currentSettings;        
   GUI.drawList(
       renderer,
-      Rect{0, metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.verticalSpacing, pageWidth,
-          pageHeight - (metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight + metrics.buttonHintsHeight +
-                        metrics.verticalSpacing * 2)},
+      Rect{0, contentTop, pageWidth, pageHeight - contentTop - bottom},
       settingsCount, selectedSettingIndex - 1, 
       // 设置项名称：直接显示 name（已通过 L() 国际化）
       [&settings](int index) { 

@@ -27,6 +27,9 @@
 #include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/reader/ReaderActivity.h"
 #include "activities/settings/SettingsActivity.h"
+#include "activities/settings/SimpleBluetoothActivity.h"
+#include "activities/settings/JianGuoYunSettingsActivity.h"
+#include "activities/settings/DataCapsuleSettingsActivity.h"
 #include "activities/util/FullScreenMessageActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -302,6 +305,9 @@ void enterDeepSleep() {
 
 
 void onGoHome();
+void openHomeTab(CrossLink::Tab tab, int row = 0);
+void returnToTransfer() { openHomeTab(CrossLink::Tab::Transfer); }
+void returnToHistory() { openHomeTab(CrossLink::Tab::History); }
 void onGoToMyLibraryWithPath(const std::string& path);
 void onGoToRecentBooks();
 void onGoToReader(const std::string& initialEpubPath, const std::string& originalSourcePath = "") {
@@ -317,7 +323,7 @@ void onGoToFileTransfer() {
 
 void onGoToSettings() {
   exitActivity();
-  enterNewActivity(new SettingsActivity(renderer, mappedInputManager, onGoHome));
+  enterNewActivity(new SettingsActivity(renderer, mappedInputManager, onGoHome, CrossLink::Group::Count));
 }
 
 void onGoToMyLibrary() {
@@ -328,7 +334,7 @@ void onGoToMyLibrary() {
 
 void onGoToRecentBooks() {
   exitActivity();
-  enterNewActivity(new RecentBooksActivity(renderer, mappedInputManager, onGoHome,
+  enterNewActivity(new RecentBooksActivity(renderer, mappedInputManager, returnToHistory,
                                            [](const std::string& path, const std::string& originalSourcePath) { onGoToReader(path, originalSourcePath); }));
 }
 
@@ -340,23 +346,29 @@ void onGoToMyLibraryWithPath(const std::string& path) {
 
 void onGoToBrowser() {
   exitActivity();
-  enterNewActivity(new OpdsBookBrowserActivity(renderer, mappedInputManager, onGoHome));
+  enterNewActivity(new OpdsBookBrowserActivity(renderer, mappedInputManager, returnToTransfer));
 }
 void onGoToJianGuoYun() {
   exitActivity();
-  enterNewActivity(new JianGuoBrowserActivity(renderer, mappedInputManager, onGoHome));
+  if (*SETTINGS.jgUsername)
+    enterNewActivity(new JianGuoBrowserActivity(renderer, mappedInputManager, returnToTransfer));
+  else
+    enterNewActivity(new JianGuoYunSettingsActivity(renderer, mappedInputManager, returnToTransfer));
 }
 
 void onGoToDataCapsule() {
   exitActivity();
-  enterNewActivity(new DataCapsuleBrowserActivity(renderer, mappedInputManager, onGoHome));
+  if (*SETTINGS.dcUsername)
+    enterNewActivity(new DataCapsuleBrowserActivity(renderer, mappedInputManager, returnToTransfer));
+  else
+    enterNewActivity(new DataCapsuleSettingsActivity(renderer, mappedInputManager, returnToTransfer));
 }
 
 void onGoToBookmarkNotes() {
   exitActivity();
   enterNewActivity(new BookmarkNotesActivity(
       renderer, mappedInputManager,
-      onGoHome,
+      returnToHistory,
       [](const std::string& bookPath, float percentage) {
         // Store pending percentage in APP_STATE so EpubReaderActivity can apply it after loading
         APP_STATE.pendingBookmarkPercent = percentage;
@@ -364,13 +376,32 @@ void onGoToBookmarkNotes() {
       }));
 }
 
-void onGoHome() {
+void openSection(CrossLink::Action action, int row) {
+  using CrossLink::Action;
   exitActivity();
+  if (action == Action::SettingsGroup) {
+    enterNewActivity(new SettingsActivity(renderer, mappedInputManager,
+        [row] { openHomeTab(CrossLink::Tab::Settings, row); }, static_cast<CrossLink::Group>(row)));
+  } else if (action == Action::Bluetooth) {
+    enterNewActivity(new SimpleBluetoothActivity(renderer, mappedInputManager, returnToTransfer));
+  } else {
+    const auto mode = action == Action::Wifi ? NetworkMode::JOIN_NETWORK :
+                      action == Action::Calibre ? NetworkMode::CONNECT_CALIBRE : NetworkMode::CREATE_HOTSPOT;
+    enterNewActivity(new CrossPointWebServerActivity(renderer, mappedInputManager, returnToTransfer, mode));
+  }
+}
+
+void onGoHome() { openHomeTab(CrossLink::Tab::Books); }
+
+void openHomeTab(CrossLink::Tab tab, int row) {
+  exitActivity();
+  // Web settings may have changed while the transfer activity owned the display.
+  UITheme::getInstance().reload();
   enterNewActivity(new HomeActivity(renderer, mappedInputManager,
                                     [](const std::string& path, const std::string& originalSourcePath) { onGoToReader(path, originalSourcePath); },
                                     onGoToMyLibrary, onGoToRecentBooks,
                                     onGoToSettings, onGoToFileTransfer, onGoToBrowser, onGoToJianGuoYun,
-                                    onGoToDataCapsule, onGoToBookmarkNotes));
+                                    onGoToDataCapsule, onGoToBookmarkNotes, openSection, tab, row));
 }
 
 void setupDisplayAndFonts() {

@@ -54,6 +54,10 @@ void CrossPointWebServerActivity::onEnter() {
               &displayTaskHandle  // Task handle
   );
 
+  if (initialMode) {
+    onNetworkModeSelected(*initialMode);
+    return;
+  }
   // Launch network mode selection subactivity
   Serial.printf("[%lu] [WEBACT] Launching NetworkModeSelectionActivity...\n", millis());
   enterNewActivity(new NetworkModeSelectionActivity(
@@ -148,6 +152,10 @@ void CrossPointWebServerActivity::onNetworkModeSelected(const NetworkMode mode) 
   if (mode == NetworkMode::CONNECT_CALIBRE) {
     exitActivity();
     enterNewActivity(new CalibreConnectActivity(renderer, mappedInput, [this] {
+      if (initialMode) {
+        onGoBack();
+        return;
+      }
       exitActivity();
       state = WebServerActivityState::MODE_SELECTION;
       enterNewActivity(new NetworkModeSelectionActivity(
@@ -193,6 +201,10 @@ void CrossPointWebServerActivity::onWifiSelectionComplete(const bool connected) 
     // Start the web server
     startWebServer();
   } else {
+    if (initialMode) {
+      onGoBack();
+      return;
+    }
     // User cancelled - go back to mode selection
     exitActivity();
     state = WebServerActivityState::MODE_SELECTION;
@@ -395,7 +407,7 @@ void CrossPointWebServerActivity::render() const {
   } else if (state == WebServerActivityState::AP_STARTING) {
     renderer.clearScreen();
     const auto pageHeight = renderer.getScreenHeight();
-    renderer.drawCenteredText(UI_12_FONT_ID, pageHeight / 2 - 20, "Starting Hotspot...", true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(UI_12_FONT_ID, pageHeight / 2 - 20, L3("正在启动热点...", "正在啟動熱點...", "Starting hotspot..."), true, EpdFontFamily::BOLD);
     renderer.displayBuffer();
   }
 }

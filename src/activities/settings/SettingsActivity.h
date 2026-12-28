@@ -10,6 +10,7 @@
 #include "activities/ActivityWithSubactivity.h"
 
 class CrossPointSettings;
+namespace CrossLink { enum class Group; }
 
 enum class SettingType { TOGGLE, ENUM, ACTION, VALUE,STRING };
 
@@ -156,12 +157,13 @@ class SettingsActivity final : public ActivityWithSubactivity {
   //const SettingInfo* settingsList = nullptr;
   // Per-category settings derived from shared list + device-only actions
   std::vector<SettingInfo> displaySettings;
-  std::vector<SettingInfo> readerSettings;
+  std::vector<SettingInfo> timeSettings;
   std::vector<SettingInfo> controlsSettings;
   std::vector<SettingInfo> systemSettings;
   const std::vector<SettingInfo>* currentSettings = nullptr;
 
   const std::function<void()> onGoHome;
+  const CrossLink::Group group;
 
   static constexpr int categoryCount = 3;
   static const char* categoryNames[categoryCount];
@@ -175,8 +177,8 @@ class SettingsActivity final : public ActivityWithSubactivity {
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                            const std::function<void()>& onGoHome)
-      : ActivityWithSubactivity("Settings", renderer, mappedInput), onGoHome(onGoHome) {}
+                            const std::function<void()>& onGoHome, CrossLink::Group group)
+      : ActivityWithSubactivity("Settings", renderer, mappedInput), onGoHome(onGoHome), group(group) {}
   void onEnter() override;
   void onExit() override;
   void loop() override;
