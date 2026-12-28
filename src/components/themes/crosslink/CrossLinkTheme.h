@@ -1,0 +1,37 @@
+#pragma once
+
+#include "components/themes/fengyan/FengyanTheme.h"
+
+namespace CrossLink {
+constexpr ThemeMetrics metrics = [] {
+  auto m = FengyanMetrics::values;
+  m.homeRecentBooksCount = 4;
+  return m;
+}();
+
+enum class Tab { Books, History, Transfer, Settings, Count };
+enum class Icon { Book, Shelf, Cast, Sliders, Display, Buttons, Clock, Gear, Wifi, Hotspot, Bluetooth, Cloud, Notes };
+struct Row {
+  Icon icon;
+  const char* title;
+  const char* subtitle;
+};
+}  // namespace CrossLink
+
+// Both designs use the same content geometry and the existing reader/SD theme primitives.
+class CrossLinkTheme final : public FengyanTheme {
+  const bool pixel;
+  void frame(const GfxRenderer& r, Rect box, bool selected) const;
+  void cover(const GfxRenderer& r, const RecentBook& book, int x, int y, int width, int height) const;
+  void status(const GfxRenderer& r, Rect box, const char* title) const;
+
+ public:
+  explicit CrossLinkTheme(bool pixel) : pixel(pixel) {}
+  void drawHeader(const GfxRenderer& r, Rect box, const char* title) const override;
+  void drawButtonHints(GfxRenderer& r, const char* a, const char* b, const char* c, const char* d,
+                       bool force = false) const override;
+  void drawTabs(const GfxRenderer& r, CrossLink::Tab active, bool focused, const char* title) const;
+  void drawRows(const GfxRenderer& r, const CrossLink::Row* rows, int count, int selected) const;
+  void drawBooks(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected, const char* quote,
+                 const char* last, const char* total) const;
+};

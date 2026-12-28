@@ -134,7 +134,7 @@ class CrossPointSettings {
   enum HIDE_BATTERY_PERCENTAGE { HIDE_NEVER = 0, HIDE_READER = 1, HIDE_ALWAYS = 2, HIDE_BATTERY_PERCENTAGE_COUNT };
 
   // UI Theme
-  enum UI_THEME { CLASSIC = 0, LYRA = 1 };
+  enum UI_THEME { CLASSIC = 0, LYRA = 1, CROSSLINK_V2 = 2, CROSSLINK_PIXEL = 3, UI_THEME_COUNT };
 
   // Chinese punctuation width mode
   enum PUNCT_WIDTH { PUNCT_COMPACT = 0, PUNCT_STANDARD = 1 };
@@ -231,7 +231,7 @@ class CrossPointSettings {
   // Global next page mode enabled (persistent)
   uint8_t globalNextPageModeEnabled = 0;
   // UI Theme
-  uint8_t uiTheme = LYRA;
+  uint8_t uiTheme = CROSSLINK_V2;
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // Use book's embedded CSS styles for EPUB rendering (1 = enabled, 0 = disabled)

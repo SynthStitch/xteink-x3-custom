@@ -6,7 +6,8 @@
 #include "CrossPointSettings.h"
 #include "components/themes/BaseTheme.h"
 
-enum class ThemeType { Lyra, Fengyan };
+class CrossLinkTheme;
+enum class ThemeType { Lyra, Fengyan, CrossLinkV2, CrossLinkPixel };
 
 class UITheme {
   // Static instance
@@ -19,6 +20,7 @@ class UITheme {
   const ThemeMetrics& getMetrics() { return *currentMetrics; }
   const BaseTheme& getTheme() { return *currentTheme; }
   ThemeType getThemeType() { return currentThemeType; }
+  const CrossLinkTheme* crossLink() const { return currentCrossLink; }
   void reload();
   static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
                                      bool hasSubtitle);
@@ -26,6 +28,7 @@ class UITheme {
   static UIIcon getFileIcon(const std::string& filename);
 
  private:
+  const CrossLinkTheme* currentCrossLink = nullptr;
   const ThemeMetrics* currentMetrics;
   const BaseTheme* currentTheme;
   ThemeType currentThemeType;

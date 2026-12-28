@@ -1,0 +1,290 @@
+#include "CrossLinkTheme.h"
+
+#include <GfxRenderer.h>
+#include <SDCardManager.h>
+#include <algorithm>
+#include <cstring>
+#include <ctime>
+#include "Artwork.h"
+#include "I18n.h"
+#include "RecentBooksStore.h"
+#include "components/UITheme.h"
+#include "fontIds.h"
+
+using namespace CrossLink;
+namespace {
+constexpr int margin = 16;
+constexpr int cardTop = 150;
+
+void text(const GfxRenderer& r, int x, int y, int width, const char* label, bool ink = true, bool center = false) {
+  const auto s = r.truncatedText(UI_10_FONT_ID, label, width);
+  if (center) x += (width - r.getTextWidth(UI_10_FONT_ID, s.c_str())) / 2;
+  r.drawText(UI_10_FONT_ID, x, y, s.c_str(), ink);
+}
+
+void hatch(const GfxRenderer& r, int x, int y, int w, int h) {
+  for (int j = 0; j < h; j += 2)
+    for (int i = (j & 2); i < w - 1; i += 4) r.fillRect(x + i, y + j, 2, 2);
+}
+
+void progress(const GfxRenderer& r, int x, int y, int w, int percent) {
+  r.drawRect(x, y, w, 9);
+  const int fill = (w - 4) * std::clamp(percent, 0, 100) / 100;
+  if (fill) r.fillRect(x + 2, y + 2, fill, 5);
+}
+
+void shelf(const GfxRenderer& r, int y) {
+  const int width = r.getScreenWidth() - 2 * margin;
+  r.drawRect(margin, y, width, 12, 2, true);
+  hatch(r, margin + 10, y + 13, width - 20, 6);
+}
+}  // namespace
+
+void CrossLinkTheme::frame(const GfxRenderer& r, Rect b, bool selected) const {
+  if (pixel) {
+    r.drawRect(b.x, b.y, b.width, b.height, selected ? 4 : 2, true);
+    r.fillRect(b.x + 4, b.y + b.height + 1, b.width, 4);
+    r.fillRect(b.x + b.width + 1, b.y + 4, 4, b.height);
+    if (selected) hatch(r, b.x + 6, b.y + 6, b.width - 12, 6);
+  } else {
+    r.drawRoundedRect(b.x, b.y, b.width, b.height, selected ? 3 : 1, 9, true);
+  }
+}
+
+void CrossLinkTheme::status(const GfxRenderer& r, Rect b, const char* title) const {
+  const bool percent = SETTINGS.hideBatteryPercentage != CrossPointSettings::HIDE_ALWAYS;
+  const int battery = b.x + b.width - margin - (percent ? 116 : 30);
+  drawBattery(r, Rect{battery, b.y + 1, 28, 18}, percent);
+  time_t now = time(nullptr);
+  struct tm local{};
+  int end = battery - 10;
+  if (localtime_r(&now, &local) && local.tm_year >= 120) {
+    char clock[6];
+    strftime(clock, sizeof(clock), "%H:%M", &local);
+    end -= r.getTextWidth(SMALL_FONT_ID, clock);
+    r.drawText(SMALL_FONT_ID, end, b.y, clock);
+    end -= 12;
+  }
+  if (title)
+    text(r, b.x + margin, b.y, end - b.x - margin, title);
+  else if (pixel)
+    wordmark(r, b.x + margin, b.y + 11, L3("CrossLink", "CrossLink", "CrossLink"));
+  else
+    text(r, b.x + margin, b.y, end - b.x - margin, L3("CrossLink", "CrossLink", "CrossLink"));
+}
+
+void CrossLinkTheme::drawHeader(const GfxRenderer& r, Rect b, const char* title) const {
+  status(r, b, title);
+  if (pixel)
+    hatch(r, b.x + margin, b.y + b.height - 5, b.width - margin * 2, 4);
+  else
+    r.fillRect(b.x + margin, b.y + b.height - 2, b.width - margin * 2, 1);
+}
+
+void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, const char* title) const {
+  const int width = r.getScreenWidth();
+  status(r, Rect{0, 4, width, 40}, nullptr);
+  const int span = (width - 2 * margin) / 4;
+  constexpr Icon symbols[] = {Icon::Book, Icon::Shelf, Icon::Cast, Icon::Sliders};
+  for (int i = 0; i < 4; i++) {
+    const int x = margin + i * span;
+    const bool current = i == static_cast<int>(active);
+    if (pixel) {
+      if (current) {
+        r.fillRect(x + 3, 46, span - 7, 50);
+        hatch(r, x + 8, 96, span - 17, 6);
+      } else {
+        r.drawRect(x + 3, 46, span - 8, 49, 2, true);
+        r.fillRect(x + 7, 96, span - 8, 3);
+      }
+    } else {
+      // An open bottom edge connects the active folio tab to its page.
+      for (int j = 0; j < 48; j++) {
+        int left = x + (47 - j) / 8 + (j < 4 ? 4 - j : 0);
+        int right = x + span - 19 + j / 3 - (j < 4 ? 4 - j : 0);
+        if (!current || j < 2)
+          r.fillRect(left, 46 + j, right - left, 1);
+        else {
+          r.fillRect(left, 46 + j, 2, 1);
+          r.fillRect(right - 2, 46 + j, 2, 1);
+        }
+      }
+      if (!current) r.fillRect(x, 92, span, 2);
+    }
+    icon(r, symbols[i], x + span / 2 - (pixel ? 16 : 20), 54, pixel, current != pixel);
+    if (current && focused) r.fillRect(x + span / 2 - 26, 88, 48, 5, !pixel);
+  }
+  text(r, margin, 105, width - 2 * margin, title);
+  if (focused) {
+    const auto label = L3("切换标签", "切換標籤", "Switch tab");
+    const int w = r.getTextWidth(UI_10_FONT_ID, label) + 20;
+    r.fillRect(width - margin - w, 105, w, 37);
+    text(r, width - margin - w, 105, w, label, false, true);
+  }
+  if (pixel) {
+    const std::string version =
+        std::string(L3("CrossLink Pixel", "CrossLink Pixel", "CrossLink Pixel")) + "  " + CROSSPOINT_VERSION;
+    text(r, margin, r.getScreenHeight() - 80, width - 2 * margin, version.c_str(), true, true);
+  }
+}
+
+void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* b, const char* c, const char* d,
+                                     bool force) const {
+  if (!force && !SETTINGS.buttonHintsEnabled) return;
+  const auto old = r.getOrientation();
+  r.setOrientation(GfxRenderer::Portrait);
+  const int y = r.getScreenHeight() - 40;
+  const int w = (r.getScreenWidth() - 96) / 4;
+  const char* labels[] = {a, b, c, d};
+  for (int i = 0; i < 4; i++) {
+    const char* s = labels[i];
+    if (!s || !*s) continue;
+    const int x = 32 + i * w + (i >= 2 ? 32 : 0);
+    const int mid = x + w / 2;
+    if (pixel)
+      r.fillRect(x + 2, y, w - 4, 38);
+    else
+      r.fillRoundedRect(x, y, w, 40, 8, i % 2 == 0, i % 2 == 1, false, false, Color::Black);
+    auto is = [s](Str key) { return strcmp(s, L(key)) == 0; };
+    if (is(Str::kBack) || is(Str::kBackShort) || is(Str::kUp) || is(Str::kMoveUp) || is(Str::kDown) ||
+        is(Str::kMoveDown)) {
+      const bool back = is(Str::kBack) || is(Str::kBackShort);
+      const bool next = is(Str::kDown) || is(Str::kMoveDown);
+      for (int j = 0; j < 18; j++) {
+        const int half = pixel ? (j / 4) * 2 + 2 : j / 2 + 1;
+        r.fillRect(mid + (next ? 8 - j : j - 9), y + 20 - half, 1, 2 * half, false);
+      }
+      if (!back) r.fillRect(mid + (next ? 11 : -14), y + 9, 3, 22, false);
+    } else if (is(Str::kSelect) || is(Str::kConfirm) || is(Str::kOpen) || is(Str::kToggle)) {
+      r.drawRoundedRect(mid - 10, y + 10, 20, 20, 3, pixel ? 3 : 10, false);
+    } else {
+      text(r, x + 3, y + 1, w - 6, s, false, true);
+    }
+  }
+  r.setOrientation(old);
+}
+
+void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, int selected) const {
+  const int w = r.getScreenWidth() - 2 * margin;
+  const int stride = std::min(100, (r.getScreenHeight() - cardTop - 88) / std::max(count, 1));
+  for (int i = 0; i < count; i++) {
+    const int y = cardTop + i * stride;
+    const bool active = i == selected;
+    const bool ink = !(active && pixel);
+    if (pixel) {
+      if (active)
+        r.fillRect(margin, y, w - 4, stride - 9);
+      else
+        r.drawRect(margin, y, w - 5, stride - 10, 2, true);
+      hatch(r, margin + 4, y + stride - 9, w - 4, 4);
+    } else if (active) {
+      r.fillRoundedRect(margin, y, w, stride - 3, 8, Color::LightGray);
+      r.fillRect(margin, y + 8, 5, stride - 19);
+    }
+    const bool sub = rows[i].subtitle && *rows[i].subtitle;
+    icon(r, rows[i].icon, margin + 15, y + (stride - 54) / 2, pixel, ink, 3);
+    const int lineY = y + (stride - (sub ? 76 : 42)) / 2;
+    text(r, margin + 77, lineY, w - 92, rows[i].title, ink);
+    if (sub) text(r, margin + 77, lineY + 34, w - 92, rows[i].subtitle, ink);
+  }
+}
+
+void CrossLinkTheme::cover(const GfxRenderer& r, const RecentBook& book, int x, int y, int w, int h) const {
+  if (!book.coverBmpPath.empty()) {
+    const auto path =
+        UITheme::getCoverThumbPath(book.coverBmpPath, metrics.homeCoverWidth, metrics.homeCoverThumbHeight);
+    FsFile file;
+    if (SdMan.openFileForRead("HOME", path, file)) {
+      Bitmap bmp(file);
+      if (bmp.parseHeaders() == BmpReaderError::Ok && bmp.getWidth() > 0 && bmp.getHeight() > 0) {
+        const float scale = std::min({1.f, float(w) / bmp.getWidth(), float(h) / bmp.getHeight()});
+        r.drawBitmap(bmp, x + (w - int(bmp.getWidth() * scale)) / 2, y + (h - int(bmp.getHeight() * scale)) / 2, w, h);
+        return;
+      }
+    }
+  }
+  r.drawRect(x, y, w, h);
+  if (pixel) {
+    r.drawRect(x + 5, y + 5, w - 11, h - 11, 2, true);
+    r.fillRect(x + 11, y + 11, 3, h - 23);
+    hatch(r, x + 20, y + 21, w - 36, 6);
+    hatch(r, x + 20, y + h - 27, w - 36, 6);
+  }
+  icon(r, Icon::Book, x + w / 2 - 24, y + h / 2 - 24, pixel, true, 3);
+}
+
+void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected,
+                               const char* quote, const char* last, const char* total) const {
+  const int w = r.getScreenWidth() - 2 * margin;
+  const int count = static_cast<int>(books.size());
+  const int col = w / 3;
+  if (!books.empty()) {
+    const auto& book = books.front();
+    const int x = margin + 162;
+    const int inner = w - 180;
+    if (!pixel)
+      frame(r, Rect{margin, cardTop, w, 218}, selected == 0);
+    else
+      frame(r, Rect{margin + 4, cardTop, 146, 213}, selected == 0);
+    cover(r, book, margin + 11, cardTop + 10, 132, 198);
+    text(r, x, 163, inner, book.title.c_str());
+    text(r, x, 206, inner, book.author.c_str());
+    auto pct = std::to_string(book.progress) + "%";
+    text(r, x, 251, inner - 86, L(Str::kReadingProgressLabel));
+    text(r, x + inner - 82, 251, 82, pct.c_str(), true, true);
+    progress(r, x, 289, inner, book.progress);
+    const auto resume = L3("继续阅读", "繼續閱讀", "Continue reading");
+    if (selected == 0)
+      r.fillRoundedRect(x, 307, inner, 44, pixel ? 2 : 12, Color::Black);
+    else
+      r.drawRoundedRect(x, 307, inner, 44, 2, pixel ? 2 : 12, true);
+    text(r, x, 310, inner, resume, selected != 0, true);
+    if (pixel) shelf(r, 369);
+  } else {
+    frame(r, Rect{margin, cardTop, w - 4, 218}, false);
+    icon(r, Icon::Book, r.getScreenWidth() / 2 - 40, 177, pixel, true, 5);
+    text(r, margin, 273, w, L(Str::kNoReadingHistory), true, true);
+    text(r, margin, 316, w, L3("打开书库开始阅读", "打開書庫開始閱讀", "Open Library to start reading"), true, true);
+  }
+
+  if (count <= 1) {
+    text(r, margin, 462, w, quote, true, true);
+  }
+  for (int i = 1; i < count; i++) {
+    const auto& book = books[i];
+    const int x = margin + (i - 1) * col;
+    const int cw = col - 12;
+    const int cx = x + (cw - 104) / 2;
+    frame(r, Rect{x + 3, 394, cw, 195}, selected == i);
+    cover(r, book, cx + 3, 400, 104, 156);
+    const auto pct = std::to_string(book.progress) + "%";
+    r.fillRect(cx + 3, 400, 82, 36);
+    text(r, cx + 3, 400, 82, pct.c_str(), false, true);
+    text(r, x + 5, 552, cw - 4, book.title.c_str(), true, true);
+  }
+  if (pixel && count > 1) shelf(r, 596);
+  if (!pixel) {
+    const char* labels[] = {L(Str::kLastReadingTime), L(Str::kTotalReadingTime)};
+    const char* values[] = {last, total};
+    for (int i = 0; i < 2; i++) {
+      const int left = margin + i * (w / 2 + 3);
+      r.fillRoundedRect(left, 600, w / 2 - 5, 75, 7, Color::LightGray);
+      text(r, left, 601, w / 2 - 5, labels[i], true, true);
+      text(r, left, 636, w / 2 - 5, values[i], true, true);
+    }
+  }
+  const char* shortcuts[] = {L(Str::kFileManager), L(Str::kNetworkManage), L(Str::kSystemSettings)};
+  const Icon icons[] = {Icon::Shelf, Icon::Cast, Icon::Sliders};
+  for (int i = 0; i < 3; i++) {
+    const int x = margin + i * col;
+    const int top = pixel ? 624 : 687;
+    const int h = pixel ? 76 : 52;
+    const bool active = selected == count + i;
+    if (active)
+      r.fillRoundedRect(x, top, col - 10, h, pixel ? 2 : 8, Color::Black);
+    else
+      frame(r, Rect{x, top, col - 10, h}, false);
+    if (pixel) icon(r, icons[i], x + (col - 10) / 2 - 16, top + 4, true, !active);
+    text(r, x + 3, top + (pixel ? 37 : 7), col - 16, shortcuts[i], !active, true);
+  }
+}

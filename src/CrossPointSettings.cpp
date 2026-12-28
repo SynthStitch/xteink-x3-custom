@@ -263,7 +263,7 @@ void CrossPointSettings::resetToDefaults() {
   neverFullRefresh = 0;
   longPressChapterSkip = 1;
   globalNextPageModeEnabled = 0;
-  uiTheme = LYRA;
+  uiTheme = CROSSLINK_V2;
   fadingFix = 0;
   embeddedStyle = 0;
   libraryHomePath[0] = '\0';
@@ -455,7 +455,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     if (++settingsRead >= fileSettingsCount) break;
     
     // 修复点3：uiTheme读取位置修正（原代码位置错误导致后续字段错位）
-    serialization::readPod(inputFile, uiTheme);
+    readAndValidate(inputFile, uiTheme, UI_THEME_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
@@ -730,7 +730,8 @@ bool CrossPointSettings::loadFromFile() {
           // Display & UI
           statusBar                = doc["statusBar"]                | (uint8_t)FULL;
           orientation              = doc["orientation"]              | (uint8_t)PORTRAIT;
-          uiTheme                  = doc["uiTheme"]                  | (uint8_t)LYRA;
+          uiTheme                  = doc["uiTheme"]                  | (uint8_t)CROSSLINK_V2;
+          if (uiTheme >= UI_THEME_COUNT) uiTheme = CROSSLINK_V2;
           homeIconStyle            = doc["homeIconStyle"]            | (uint8_t)CORNERS_ONLY;
           iconStyle                = doc["iconStyle"]                | (uint8_t)0;
           hideBatteryPercentage    = doc["hideBatteryPercentage"]    | (uint8_t)HIDE_ALWAYS;

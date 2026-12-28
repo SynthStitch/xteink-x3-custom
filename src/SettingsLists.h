@@ -15,6 +15,10 @@
 inline std::vector<SettingInfo> getSettingsList() {
   return {
       // --- Display ---
+      SettingInfo::Enum(L3("界面主题", "介面主題", "Theme"), &CrossPointSettings::uiTheme,
+                        {L3("风眼", "風眼", "Fengyan"), L3("Lyra", "Lyra", "Lyra"),
+                         L3("CrossLink 2.0", "CrossLink 2.0", "CrossLink 2.0"),
+                         L3("CrossLink 像素", "CrossLink 像素", "CrossLink Pixel")}, "uiTheme", "Display"),
       SettingInfo::DynamicEnum(L(Str::kSleepScreen),
         {L(Str::kValDefaultBlack), L(Str::kValDefaultWhite), L(Str::kValTransparentWallpaper),
          L(Str::kValCustomBMP), L(Str::kValCustomImage), L(Str::kValTransparentOverlay)},

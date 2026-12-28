@@ -6,24 +6,39 @@
 
 #include "RecentBooksStore.h"
 #include "components/themes/lyra/LyraTheme.h"
+#include "components/themes/crosslink/CrossLinkTheme.h"
 #include "components/themes/fengyan/FengyanTheme.h"
 #include "util/StringUtils.h"
 
 UITheme UITheme::instance;
 
-UITheme::UITheme() {
-  // 默认使用风眼主题
-  Serial.printf("[%lu] [UI] Using Fengyan theme\n", millis());
-  currentTheme = new FengyanTheme();
-  currentMetrics = &FengyanMetrics::values;
-  currentThemeType = ThemeType::Fengyan;
-}
+UITheme::UITheme() { reload(); }
 
 void UITheme::reload() {
-  // 重新加载风眼主题
-  currentTheme = new FengyanTheme();
-  currentMetrics = &FengyanMetrics::values;
-  currentThemeType = ThemeType::Fengyan;
+  // Fixed lifetime: changing theme must not leak the old theme or invalidate in-flight draws.
+  static const LyraTheme lyra;
+  static const FengyanTheme fengyan;
+  static const CrossLinkTheme classic(false);
+  static const CrossLinkTheme pixel(true);
+  currentCrossLink = nullptr;
+  switch (SETTINGS.uiTheme) {
+    case CrossPointSettings::CLASSIC:
+      currentTheme = &fengyan;
+      currentMetrics = &FengyanMetrics::values;
+      currentThemeType = ThemeType::Fengyan;
+      break;
+    case CrossPointSettings::LYRA:
+      currentTheme = &lyra;
+      currentMetrics = &LyraMetrics::values;
+      currentThemeType = ThemeType::Lyra;
+      break;
+    default:
+      const bool usePixel = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL;
+      currentCrossLink = usePixel ? &pixel : &classic;
+      currentTheme = currentCrossLink;
+      currentMetrics = &CrossLink::metrics;
+      currentThemeType = usePixel ? ThemeType::CrossLinkPixel : ThemeType::CrossLinkV2;
+  }
 }
 
 int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,

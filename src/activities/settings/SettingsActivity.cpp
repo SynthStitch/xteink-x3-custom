@@ -254,6 +254,11 @@ void SettingsActivity::toggleCurrentSetting() {
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
     SETTINGS.*(setting.valuePtr) = (currentValue + 1) % static_cast<uint8_t>(setting.enumValues.size());
+    if (setting.valuePtr == &CrossPointSettings::uiTheme) {
+      xSemaphoreTake(renderingMutex, portMAX_DELAY);
+      UITheme::getInstance().reload();
+      xSemaphoreGive(renderingMutex);
+    }
     if (setting.valuePtr == &CrossPointSettings::systemLanguage) {
       // Setting names were resolved with the old language; rebuild them ("setting" is invalid afterwards)
       xSemaphoreTake(renderingMutex, portMAX_DELAY);
