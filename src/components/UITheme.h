@@ -22,6 +22,7 @@ class UITheme {
   ThemeType getThemeType() { return currentThemeType; }
   const CrossLinkTheme* crossLink() const { return currentCrossLink; }
   void reload();
+  Rect listBounds(const GfxRenderer& renderer) const;
   static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
                                      bool hasSubtitle);
   static std::string getCoverThumbPath(std::string coverBmpPath, int coverWidth, int coverHeight);

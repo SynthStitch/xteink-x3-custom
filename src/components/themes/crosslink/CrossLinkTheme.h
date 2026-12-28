@@ -3,6 +3,8 @@
 #include "components/themes/fengyan/FengyanTheme.h"
 
 namespace CrossLink {
+constexpr int cardTop = 150;
+constexpr int footerHeight = 88;
 constexpr ThemeMetrics metrics = [] {
   auto m = FengyanMetrics::values;
   m.homeRecentBooksCount = 4;
@@ -21,6 +23,7 @@ struct Row {
 // Both designs use the same content geometry and the existing reader/SD theme primitives.
 class CrossLinkTheme final : public FengyanTheme {
   const bool pixel;
+  void drawListSelection(const GfxRenderer& r, Rect box) const override;
   void frame(const GfxRenderer& r, Rect box, bool selected) const;
   void cover(const GfxRenderer& r, const RecentBook& book, int x, int y, int width, int height) const;
   void status(const GfxRenderer& r, Rect box, const char* title) const;

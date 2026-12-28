@@ -37,6 +37,9 @@ constexpr ThemeMetrics values = {
 }
 
 class FengyanTheme : public BaseTheme {
+ protected:
+  virtual void drawListSelection(const GfxRenderer& renderer, Rect box) const;
+
  public:
   // 组件绘制方法
   void drawBattery(const GfxRenderer& renderer, Rect rect, bool showPercentage = true) const override;

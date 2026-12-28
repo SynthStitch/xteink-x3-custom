@@ -310,7 +310,8 @@ void returnToTransfer() { openHomeTab(CrossLink::Tab::Transfer); }
 void returnToHistory() { openHomeTab(CrossLink::Tab::History); }
 void onGoToMyLibraryWithPath(const std::string& path);
 void onGoToRecentBooks();
-void onGoToReader(const std::string& initialEpubPath, const std::string& originalSourcePath = "") {
+// RecentBooksActivity clears its list on exit, so own the paths before closing the activity.
+void onGoToReader(std::string initialEpubPath, std::string originalSourcePath = "") {
   exitActivity();
   enterNewActivity(
       new ReaderActivity(renderer, mappedInputManager, initialEpubPath, onGoHome, onGoToMyLibraryWithPath, originalSourcePath));
@@ -378,6 +379,8 @@ void onGoToBookmarkNotes() {
 
 void openSection(CrossLink::Action action, int row) {
   using CrossLink::Action;
+  if (action != Action::SettingsGroup && action != Action::Bluetooth && action != Action::Wifi &&
+      action != Action::Calibre && action != Action::Hotspot) return;
   exitActivity();
   if (action == Action::SettingsGroup) {
     enterNewActivity(new SettingsActivity(renderer, mappedInputManager,

@@ -2,8 +2,6 @@
 
 #include <GfxRenderer.h>
 
-#include <memory>
-
 #include "RecentBooksStore.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/crosslink/CrossLinkTheme.h"
@@ -39,6 +37,13 @@ void UITheme::reload() {
       currentMetrics = &CrossLink::metrics;
       currentThemeType = usePixel ? ThemeType::CrossLinkPixel : ThemeType::CrossLinkV2;
   }
+}
+
+Rect UITheme::listBounds(const GfxRenderer& renderer) const {
+  const auto& m = *currentMetrics;
+  const int top = currentCrossLink ? CrossLink::cardTop : m.topPadding + m.headerHeight + m.verticalSpacing;
+  const int bottom = currentCrossLink ? CrossLink::footerHeight : m.buttonHintsHeight + m.verticalSpacing;
+  return Rect{0, top, renderer.getScreenWidth(), renderer.getScreenHeight() - top - bottom};
 }
 
 int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,

@@ -14,7 +14,6 @@
 using namespace CrossLink;
 namespace {
 constexpr int margin = 16;
-constexpr int cardTop = 150;
 
 void text(const GfxRenderer& r, int x, int y, int width, const char* label, bool ink = true, bool center = false) {
   const auto s = r.truncatedText(UI_10_FONT_ID, label, width);
@@ -45,7 +44,6 @@ void CrossLinkTheme::frame(const GfxRenderer& r, Rect b, bool selected) const {
     r.drawRect(b.x, b.y, b.width, b.height, selected ? 4 : 2, true);
     r.fillRect(b.x + 4, b.y + b.height + 1, b.width, 4);
     r.fillRect(b.x + b.width + 1, b.y + 4, 4, b.height);
-    if (selected) hatch(r, b.x + 6, b.y + 6, b.width - 12, 6);
   } else {
     r.drawRoundedRect(b.x, b.y, b.width, b.height, selected ? 3 : 1, 9, true);
   }
@@ -142,7 +140,7 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
     const int x = 32 + i * w + (i >= 2 ? 32 : 0);
     const int mid = x + w / 2;
     if (pixel)
-      r.fillRect(x + 2, y, w - 4, 38);
+      r.fillRect(x + 1, y, w - 2, 38);
     else
       r.fillRoundedRect(x, y, w, 40, 8, i % 2 == 0, i % 2 == 1, false, false, Color::Black);
     auto is = [s](Str key) { return strcmp(s, L(key)) == 0; };
@@ -158,15 +156,24 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
     } else if (is(Str::kSelect) || is(Str::kConfirm) || is(Str::kOpen) || is(Str::kToggle)) {
       r.drawRoundedRect(mid - 10, y + 10, 20, 20, 3, pixel ? 3 : 10, false);
     } else {
-      text(r, x + 3, y + 1, w - 6, s, false, true);
+      text(r, x + 1, y + 1, w - 2, s, false, true);
     }
   }
   r.setOrientation(old);
 }
 
+void CrossLinkTheme::drawListSelection(const GfxRenderer& r, Rect b) const {
+  if (!pixel) {
+    FengyanTheme::drawListSelection(r, b);
+    return;
+  }
+  r.drawRect(b.x, b.y, b.width, b.height, 2, true);
+  r.fillRect(b.x, b.y, 5, b.height);
+}
+
 void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, int selected) const {
   const int w = r.getScreenWidth() - 2 * margin;
-  const int stride = std::min(100, (r.getScreenHeight() - cardTop - 88) / std::max(count, 1));
+  const int stride = std::min(100, (r.getScreenHeight() - cardTop - footerHeight) / std::max(count, 1));
   for (int i = 0; i < count; i++) {
     const int y = cardTop + i * stride;
     const bool active = i == selected;
@@ -207,7 +214,7 @@ void CrossLinkTheme::cover(const GfxRenderer& r, const RecentBook& book, int x, 
   if (pixel) {
     r.drawRect(x + 5, y + 5, w - 11, h - 11, 2, true);
     r.fillRect(x + 11, y + 11, 3, h - 23);
-    hatch(r, x + 20, y + 21, w - 36, 6);
+    if (w > 110) hatch(r, x + 20, y + 21, w - 36, 6);
     hatch(r, x + 20, y + h - 27, w - 36, 6);
   }
   icon(r, Icon::Book, x + w / 2 - 24, y + h / 2 - 24, pixel, true, 3);
@@ -229,10 +236,12 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     cover(r, book, margin + 11, cardTop + 10, 132, 198);
     text(r, x, 163, inner, book.title.c_str());
     text(r, x, 206, inner, book.author.c_str());
-    auto pct = std::to_string(book.progress) + "%";
-    text(r, x, 251, inner - 86, L(Str::kReadingProgressLabel));
-    text(r, x + inner - 82, 251, 82, pct.c_str(), true, true);
-    progress(r, x, 289, inner, book.progress);
+    if (book.progress >= 0) {
+      const auto pct = std::to_string(book.progress) + "%";
+      text(r, x, 251, inner - 86, L(Str::kReadingProgressLabel));
+      text(r, x + inner - 82, 251, 82, pct.c_str(), true, true);
+      progress(r, x, 289, inner, book.progress);
+    }
     const auto resume = L3("继续阅读", "繼續閱讀", "Continue reading");
     if (selected == 0)
       r.fillRoundedRect(x, 307, inner, 44, pixel ? 2 : 12, Color::Black);
@@ -254,13 +263,16 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     const auto& book = books[i];
     const int x = margin + (i - 1) * col;
     const int cw = col - 12;
-    const int cx = x + (cw - 104) / 2;
+    const int cx = x + 3 + (cw - 100) / 2;
     frame(r, Rect{x + 3, 394, cw, 195}, selected == i);
-    cover(r, book, cx + 3, 400, 104, 156);
-    const auto pct = std::to_string(book.progress) + "%";
-    r.fillRect(cx + 3, 400, 82, 36);
-    text(r, cx + 3, 400, 82, pct.c_str(), false, true);
-    text(r, x + 5, 552, cw - 4, book.title.c_str(), true, true);
+    cover(r, book, cx, 400, 100, 150);
+    if (book.progress >= 0) {
+      const auto pct = std::to_string(book.progress) + "%";
+      r.fillRect(cx, 400, 82, 36);
+      text(r, cx, 400, 82, pct.c_str(), false, true);
+    }
+    if (selected == i) r.fillRect(x + 4, 551, cw - 2, 37);
+    text(r, x + 7, 551, cw - 8, book.title.c_str(), selected != i, true);
   }
   if (pixel && count > 1) shelf(r, 596);
   if (!pixel) {

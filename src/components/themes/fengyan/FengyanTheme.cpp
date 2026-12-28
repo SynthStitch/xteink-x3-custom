@@ -228,6 +228,10 @@ void FengyanTheme::drawTabBar(const GfxRenderer& renderer, Rect rect, const std:
   renderer.drawLine(rect.x, rect.y + rect.height - 1, rect.x + rect.width, rect.y + rect.height - 1, true);
 }
 
+void FengyanTheme::drawListSelection(const GfxRenderer& renderer, Rect box) const {
+  renderer.fillRoundedRect(box.x, box.y, box.width, box.height, cornerRadius, Color::LightGray);
+}
+
 void FengyanTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, int selectedIndex,
                             const std::function<std::string(int index)>& rowTitle,
                             const std::function<std::string(int index)>& rowSubtitle,
@@ -253,9 +257,9 @@ void FengyanTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCoun
       rect.width -
       (totalPages > 1 ? (FengyanMetrics::values.scrollBarWidth + FengyanMetrics::values.scrollBarRightOffset) : 1);
   if (selectedIndex >= 0) {
-    renderer.fillRoundedRect(FengyanMetrics::values.contentSidePadding, rect.y + selectedIndex % pageItems * rowHeight,
-                             contentWidth - FengyanMetrics::values.contentSidePadding * 2, rowHeight, cornerRadius,
-                             Color::LightGray);
+    const int padding = FengyanMetrics::values.contentSidePadding;
+    drawListSelection(renderer, Rect{rect.x + padding, rect.y + selectedIndex % pageItems * rowHeight,
+                                 contentWidth - padding * 2, rowHeight});
   }
 
   int textX = rect.x + FengyanMetrics::values.contentSidePadding + hPaddingInSelection;
@@ -279,7 +283,10 @@ void FengyanTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCoun
       }
     }
 
-    int rowTextWidth = textWidth - (rowValue != nullptr ? 100 : 0);
+    const auto value = rowValue ? rowValue(i) : std::string{};
+    const auto truncatedValue = renderer.truncatedText(UI_10_FONT_ID, value.c_str(), 240);
+    const int valueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, truncatedValue.c_str());
+    const int rowTextWidth = textWidth - (valueTextWidth ? valueTextWidth + 16 : 0);
     auto itemName = rowTitle(i);
     auto item = renderer.truncatedText(UI_10_FONT_ID, itemName.c_str(), rowTextWidth);
     renderer.drawText(UI_10_FONT_ID, textX, itemY + 4, item.c_str(), true);
@@ -290,37 +297,14 @@ void FengyanTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCoun
       renderer.drawText(SMALL_FONT_ID, textX, itemY + 30, subtitle.c_str(), true);
     }
 
-    if (rowValue != nullptr) {
-      std::string valueText = rowValue(i);
-      if (!valueText.empty()) {
-        // 关键修复：限制右侧值的最大宽度为240像素，超出则截断
-        constexpr int maxValueWidth = 240;
-        auto truncatedValue = renderer.truncatedText(UI_10_FONT_ID, valueText.c_str(), maxValueWidth);
-        const auto valueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, truncatedValue.c_str());
-
-        if (i == selectedIndex) {
-          // 选中时显示黑色填充背景
-          renderer.fillRoundedRect(
-              contentWidth - FengyanMetrics::values.contentSidePadding - hPaddingInSelection * 2 - valueTextWidth, itemY,
-              valueTextWidth + hPaddingInSelection * 2, rowHeight, cornerRadius, Color::Black);
-        }
-
-        // 根据是否选中决定文字颜色
-        const bool isWhiteText = (i == selectedIndex);
-        // 关键修复：">"符号未选中时使用深灰色
-        const bool isGrayArrow = (truncatedValue == ">" && !isWhiteText);
-        
-        if (isGrayArrow) {
-          // 深灰色">"符号（需要临时设置颜色）
-          renderer.drawText(UI_10_FONT_ID,
-                            contentWidth - FengyanMetrics::values.contentSidePadding - hPaddingInSelection - valueTextWidth,
-                            itemY + 4, truncatedValue.c_str(), false);  // false = 灰色
-        } else {
-          renderer.drawText(UI_10_FONT_ID,
-                            contentWidth - FengyanMetrics::values.contentSidePadding - hPaddingInSelection - valueTextWidth,
-                            itemY + 4, truncatedValue.c_str(), !isWhiteText);
-        }
+    if (valueTextWidth > 0) {
+      const int valueX = rect.x + contentWidth - FengyanMetrics::values.contentSidePadding -
+                         hPaddingInSelection - valueTextWidth;
+      if (i == selectedIndex) {
+        renderer.fillRoundedRect(valueX - hPaddingInSelection, itemY, valueTextWidth + hPaddingInSelection * 2,
+                                 rowHeight, cornerRadius, Color::Black);
       }
+      renderer.drawText(UI_10_FONT_ID, valueX, itemY + 4, truncatedValue.c_str(), i != selectedIndex);
     }
   }
 }

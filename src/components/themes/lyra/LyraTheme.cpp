@@ -237,7 +237,10 @@ void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
     }
 
     // Draw name
-    int rowTextWidth = textWidth - (rowValue != nullptr ? 60 : 0);
+    const auto value = rowValue ? rowValue(i) : std::string{};
+    const auto truncatedValue = renderer.truncatedText(UI_10_FONT_ID, value.c_str(), 240);
+    const int valueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, truncatedValue.c_str());
+    const int rowTextWidth = textWidth - (valueTextWidth ? valueTextWidth + 16 : 0);
     auto itemName = rowTitle(i);
     auto item = renderer.truncatedText(UI_10_FONT_ID, itemName.c_str(), rowTextWidth);
     renderer.drawText(UI_10_FONT_ID, textX, itemY + 4, item.c_str(), true);
@@ -249,38 +252,14 @@ void LyraTheme::drawList(const GfxRenderer& renderer, Rect rect, int itemCount, 
       renderer.drawText(SMALL_FONT_ID, textX, itemY + 30, subtitle.c_str(), true);
     }
 
-    if (rowValue != nullptr) {
-      // Draw value
-      std::string valueText = rowValue(i);
-      if (!valueText.empty()) {
-        // 关键修复：限制右侧值的最大宽度为240像素，超出则截断
-        constexpr int maxValueWidth = 240;
-        auto truncatedValue = renderer.truncatedText(UI_10_FONT_ID, valueText.c_str(), maxValueWidth);
-        const auto valueTextWidth = renderer.getTextWidth(UI_10_FONT_ID, truncatedValue.c_str());
-
-        if (i == selectedIndex) {
-          // 选中时显示黑色填充背景
-          renderer.fillRoundedRect(
-              contentWidth - LyraMetrics::values.contentSidePadding - hPaddingInSelection * 2 - valueTextWidth, itemY,
-              valueTextWidth + hPaddingInSelection * 2, rowHeight, cornerRadius, Color::Black);
-        }
-
-        // 根据是否选中决定文字颜色
-        const bool isWhiteText = (i == selectedIndex);
-        // 关键修复：">"符号未选中时使用深灰色
-        const bool isGrayArrow = (truncatedValue == ">" && !isWhiteText);
-        
-        if (isGrayArrow) {
-          // 深灰色">"符号
-          renderer.drawText(UI_10_FONT_ID,
-                            contentWidth - LyraMetrics::values.contentSidePadding - hPaddingInSelection - valueTextWidth,
-                            itemY + 4, truncatedValue.c_str(), false);  // false = 灰色
-        } else {
-          renderer.drawText(UI_10_FONT_ID,
-                            contentWidth - LyraMetrics::values.contentSidePadding - hPaddingInSelection - valueTextWidth,
-                            itemY + 4, truncatedValue.c_str(), !isWhiteText);
-        }
+    if (valueTextWidth > 0) {
+      const int valueX = rect.x + contentWidth - LyraMetrics::values.contentSidePadding -
+                         hPaddingInSelection - valueTextWidth;
+      if (i == selectedIndex) {
+        renderer.fillRoundedRect(valueX - hPaddingInSelection, itemY, valueTextWidth + hPaddingInSelection * 2,
+                                 rowHeight, cornerRadius, Color::Black);
       }
+      renderer.drawText(UI_10_FONT_ID, valueX, itemY + 4, truncatedValue.c_str(), i != selectedIndex);
     }
   }
 }
@@ -550,7 +529,8 @@ void LyraTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
       }
     }
 
-    renderer.drawText(UI_12_FONT_ID, textX, textY + 2, label, true);
+    const auto fitted = renderer.truncatedText(UI_12_FONT_ID, label, tileRect.x + tileRect.width - textX - 8);
+    renderer.drawText(UI_12_FONT_ID, textX, textY + 2, fitted.c_str(), true);
   }
 }
 

@@ -10,6 +10,7 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
+#include "components/themes/crosslink/CrossLinkTheme.h"
 #include "fontIds.h"
 #include "util/StringUtils.h"
 //加入搜索
@@ -791,7 +792,9 @@ void MyLibraryActivity::loop() {
                             mappedInput.wasReleased(MappedInputManager::Button::Right);
 
   const bool skipPage = mappedInput.getHeldTime() > SKIP_PAGE_MS;
-  const int pageItems = UITheme::getInstance().getNumberOfItemsPerPage(renderer, true, false, true, false);
+  auto& ui = UITheme::getInstance();
+  const int available = ui.listBounds(renderer).height - (hasCopyData && !copySourcePath.empty() ? 46 : 0);
+  const int pageItems = available / ui.getMetrics().listRowHeight;
 
   //把文件打开的逻辑放上面了
   //这里去掉了
@@ -821,11 +824,13 @@ if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     updateRequired = true;
   } else {
     onGoHome();
+    return;
   }
 }
 
   const auto& displayList = isSearchMode ? searchResults : files;
-  int listSize = static_cast<int>(displayList.size());
+  const int listSize = static_cast<int>(displayList.size());
+  if (!listSize) return;
   if (upReleased) {
     if (skipPage) {
       selectorIndex = std::max(static_cast<int>((selectorIndex / pageItems - 1) * pageItems), 0);
@@ -865,12 +870,15 @@ void MyLibraryActivity::render() const {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
   auto metrics = UITheme::getInstance().getMetrics();
-  auto folderName = basepath == "/" ? L3("SD卡", "SD卡", "SD card") : basepath.substr(basepath.rfind('/') + 1).c_str();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName);
+  const auto bounds = UITheme::getInstance().listBounds(renderer);
+  const std::string folderName = basepath == "/" ? L3("SD卡", "SD卡", "SD card") : basepath.substr(basepath.rfind('/') + 1);
+  if (const auto* theme = UITheme::getInstance().crossLink()) {
+    theme->drawTabs(renderer, CrossLink::Tab::Books, false, folderName.c_str());
+  } else {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());
+  }
 
-
-
-  int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
+  int contentTop = bounds.y;
   // 有复制/剪切标记时显示状态栏
   if (hasCopyData && !copySourcePath.empty()) {
     const size_t lastSlash = copySourcePath.find_last_of('/');
@@ -879,10 +887,11 @@ void MyLibraryActivity::render() const {
     constexpr int statusBarH = 40;
     // 用淡灰背景区分状态栏
     renderer.fillRectDither(0, contentTop, pageWidth, statusBarH, Color::LightGray);
-    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, contentTop + 4, statusText.c_str(), true);
+    const auto fitted = renderer.truncatedText(SMALL_FONT_ID, statusText.c_str(), pageWidth - 2 * metrics.contentSidePadding);
+    renderer.drawText(SMALL_FONT_ID, metrics.contentSidePadding, contentTop + 4, fitted.c_str(), true);
     contentTop += statusBarH + 6;  // 状态栏高度 + 6px 间距
   }
-  const int contentHeight = pageHeight - contentTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const int contentHeight = bounds.y + bounds.height - contentTop;
 
   // 核心：根据是否搜索模式，选择要显示的列表（files 或 searchResults）
   const auto& displayList = isSearchMode ? searchResults : files;
@@ -894,7 +903,8 @@ void MyLibraryActivity::render() const {
       // 拼接 "未找到含'关键词'的文件"
       snprintf(emptyHint, sizeof(emptyHint), L3("未找到含'%s'的文件", "未找到含'%s'的文件", "No files matching '%s'"), SEARCH_KEYWORD);
       // 赋值给emptyText
-      std::string emptyText = isSearchMode ? emptyHint : "No books found";
+      const auto emptyText = renderer.truncatedText(UI_10_FONT_ID,
+          isSearchMode ? emptyHint : L3("未找到书籍", "未找到書籍", "No books found"), pageWidth - 2 * metrics.contentSidePadding);
       renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, contentTop + 20, emptyText.c_str());
   } else {
       // 绘制列表时，用 displayList 替代原来的 files

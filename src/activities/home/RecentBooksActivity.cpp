@@ -9,6 +9,7 @@
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
+#include "components/themes/crosslink/CrossLinkTheme.h"
 #include "fontIds.h"
 #include "util/StringUtils.h"
 
@@ -78,7 +79,9 @@ void RecentBooksActivity::loop() {
                             mappedInput.wasReleased(MappedInputManager::Button::Down);
 
   const bool skipPage = mappedInput.getHeldTime() > SKIP_PAGE_MS;
-  const int pageItems = UITheme::getInstance().getNumberOfItemsPerPage(renderer, true, false, true, true);
+  auto& ui = UITheme::getInstance();
+  const int available = ui.listBounds(renderer).height;
+  const int pageItems = available / ui.getMetrics().listRowHeight;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (!recentBooks.empty() && selectorIndex < static_cast<int>(recentBooks.size())) {
@@ -129,20 +132,20 @@ void RecentBooksActivity::render() const {
   renderer.clearScreen();
 
   const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-  auto metrics = UITheme::getInstance().getMetrics();
-
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L(Str::kReadingHistory));
-
-  const int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
-  const int contentHeight = pageHeight - contentTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const auto bounds = UITheme::getInstance().listBounds(renderer);
+  if (const auto* theme = UITheme::getInstance().crossLink()) {
+    theme->drawTabs(renderer, CrossLink::Tab::History, false, L(Str::kReadingHistory));
+  } else {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L(Str::kReadingHistory));
+  }
 
   // Recent tab
   if (recentBooks.empty()) {
-    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, contentTop + 20, L(Str::kNoReadingHistory));
+    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, bounds.y + 20, L(Str::kNoReadingHistory));
   } else {
     GUI.drawList(
-        renderer, Rect{0, contentTop, pageWidth, contentHeight}, recentBooks.size(), selectorIndex,
+        renderer, bounds, recentBooks.size(), selectorIndex,
         [this](int index) { return recentBooks[index].title; },
         nullptr,
         [](int index) -> UIIcon { return UIIcon::Book; },  // All items are books

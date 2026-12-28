@@ -205,13 +205,9 @@ int HomeActivity::loadBookProgress(const std::string& path) {
       }
       f.close();
     }
-  } else if (StringUtils::checkFileExtension(path, ".txt")) {
-    // TXT: 进度文件格式: currentPage(4字节) + chapternum(4字节)
-    // TXT 进度较复杂，暂时返回 0
-    // TODO: 实现 TXT 进度读取
   }
-  
-  return 0;
+  // A raw TXT position has no total page count. Hide unavailable percentages on the dashboard.
+  return UITheme::getInstance().crossLink() ? -1 : 0;
 }
 
 void HomeActivity::loadRecentCovers(int coverWidth, int coverHeight) {
@@ -254,6 +250,7 @@ void HomeActivity::loadRecentCovers(int coverWidth, int coverHeight) {
     progress++;
   }
 
+  if (showingLoading) renderer.clearScreen();
   recentsLoaded = true;
   recentsLoading = false;
 }

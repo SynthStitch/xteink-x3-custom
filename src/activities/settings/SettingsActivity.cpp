@@ -521,8 +521,9 @@ void SettingsActivity::render() const {
     const char* title = CrossLink::groupRow(group).title;
     if (const auto* theme = UITheme::getInstance().crossLink()) {
       theme->drawTabs(renderer, CrossLink::Tab::Settings, false, title);
-      contentTop = 150;
-      bottom = 88;
+      const auto bounds = UITheme::getInstance().listBounds(renderer);
+      contentTop = bounds.y;
+      bottom = pageHeight - bounds.y - bounds.height;
     } else {
       GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, title);
     }
