@@ -475,7 +475,6 @@ void Txt::parseChapterIndexAndOffset(int n) {
     const int CHAPTER_START = n;
     const int CHAPTER_END = n + 24;
     uint32_t VOLUME_PAGE_SIZE = 10240;  // dynamic, recalculated after fileSize is known
-    const char* VOLUME_TITLE_PREFIX = "第";
     uint64_t CHAPTER_CHECK_THRESHOLD = VOLUME_PAGE_SIZE;
     const int MAX_BACK_SEARCH_LEN = 1024;
     // 向后探测的最大范围：覆盖下一批起始，避免无限扫描
@@ -669,7 +668,7 @@ void Txt::parseChapterIndexAndOffset(int n) {
             volIndexes[volCount] = volIdx;
             chapterDataList[volCount].chapterIndex = volIdx;
             chapterDataList[volCount].byteOffset = actualOffset;
-            snprintf(chapterDataList[volCount].shortTitle, TITLE_BUF_SIZE - 1, "%s%d\xe8\x8a\x82", VOLUME_TITLE_PREFIX, volIdx + 1);
+            snprintf(chapterDataList[volCount].shortTitle, TITLE_BUF_SIZE - 1, txtSectionTitleFormat, volIdx + 1);
             chapterDataList[volCount].shortTitle[TITLE_BUF_SIZE - 1] = '\0';
 
             Serial.printf("[Volume] ✅ 分卷%d 已生成，实际偏移%llu\n", volIdx, (unsigned long long)actualOffset);

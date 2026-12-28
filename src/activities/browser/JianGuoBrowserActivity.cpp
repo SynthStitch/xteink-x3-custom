@@ -1193,7 +1193,7 @@ void JianGuoBrowserActivity::downloadBook(const WebDAVEntry& book) {
         updateRequired = true;
     } else {
         state = BrowserState::ERROR;
-        errorMessage = "下载失败";
+        errorMessage = L(Str::kDownloadFailedShort);
         updateRequired = true;
     }
 }

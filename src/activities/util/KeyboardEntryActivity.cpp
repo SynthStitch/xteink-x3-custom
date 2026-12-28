@@ -350,24 +350,24 @@ void KeyboardEntryActivity::render() const {
     int currentX = leftMargin;
 
     // "扫码输入" button
-    const int qrTextW = renderer.getTextWidth(UI_10_FONT_ID, "\xe6\x89\xab\xe7\xa0\x81\xe8\xbe\x93\xe5\x85\xa5");
+    const int qrTextW = renderer.getTextWidth(UI_10_FONT_ID, L3("扫码输入", "掃碼輸入", "QR input"));
     const int qrBtnW = qrTextW + btnPadding * 2;
     const bool qrSelected = (selectedRow == 0 && selectedCol == ROW0_QR_COL);
-    renderKeyBox(currentX, rowY, qrBtnW, keyHeight, "\xe6\x89\xab\xe7\xa0\x81\xe8\xbe\x93\xe5\x85\xa5", qrSelected);
+    renderKeyBox(currentX, rowY, qrBtnW, keyHeight, L3("扫码输入", "掃碼輸入", "QR input"), qrSelected);
     currentX += qrBtnW + keySpacing;
 
     // "确认" button
-    const int okTextW = renderer.getTextWidth(UI_10_FONT_ID, "\xe7\xa1\xae\xe8\xae\xa4");
+    const int okTextW = renderer.getTextWidth(UI_10_FONT_ID, L(Str::kConfirm));
     const int okBtnW = okTextW + btnPadding * 2;
     const bool okSelected = (selectedRow == 0 && selectedCol == ROW0_OK_COL);
-    renderKeyBox(currentX, rowY, okBtnW, keyHeight, "\xe7\xa1\xae\xe8\xae\xa4", okSelected);
+    renderKeyBox(currentX, rowY, okBtnW, keyHeight, L(Str::kConfirm), okSelected);
     currentX += okBtnW + keySpacing;
 
     // "退格" button
-    const int bsTextW = renderer.getTextWidth(UI_10_FONT_ID, "\xe9\x80\x80\xe6\xa0\xbc");
+    const int bsTextW = renderer.getTextWidth(UI_10_FONT_ID, L3("退格", "退格", "Del"));
     const int bsBtnW = bsTextW + btnPadding * 2;
     const bool bsSelected = (selectedRow == 0 && selectedCol == ROW0_BACKSPACE_COL);
-    renderKeyBox(currentX, rowY, bsBtnW, keyHeight, "\xe9\x80\x80\xe6\xa0\xbc", bsSelected);
+    renderKeyBox(currentX, rowY, bsBtnW, keyHeight, L3("退格", "退格", "Del"), bsSelected);
     currentX += bsBtnW + keySpacing;
 
     // SHIFT key
@@ -380,7 +380,7 @@ void KeyboardEntryActivity::render() const {
     // Space bar (spans remaining width)
     const int spaceW = leftMargin + maxRowWidth - currentX;
     const bool spaceSelected = (selectedRow == 0 && selectedCol == ROW0_SPACE_COL);
-    renderKeyBox(currentX, rowY, spaceW, keyHeight, "\xe7\xa9\xba\xe6\xa0\xbc", spaceSelected);
+    renderKeyBox(currentX, rowY, spaceW, keyHeight, L3("空格", "空格", "Space"), spaceSelected);
   }
 
   // Rows 1-4: regular character keys (each in a box)

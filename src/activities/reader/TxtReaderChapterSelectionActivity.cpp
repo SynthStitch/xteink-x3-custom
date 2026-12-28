@@ -1,4 +1,5 @@
 #include "TxtReaderChapterSelectionActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 
@@ -188,7 +189,7 @@ void TxtReaderChapterSelectionActivity::renderScreen() {
   // 每页加载一次
   if (parsedPage != page) {
     // 显示加载提示，避免解析章节时界面无响应
-    renderer.drawCenteredText(UI_12_FONT_ID, 300, "加载中...", true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(UI_12_FONT_ID, 300, L(Str::kLoading), true, EpdFontFamily::BOLD);
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     renderer.clearScreen();
 
@@ -197,7 +198,7 @@ void TxtReaderChapterSelectionActivity::renderScreen() {
   }
 
   const auto pageWidth = renderer.getScreenWidth();
-  renderer.drawCenteredText(UI_12_FONT_ID, 15, "目  录", true, EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15, L3("目  录", "目  錄", "Contents"), true, EpdFontFamily::BOLD);
 
   size_t chapterOffset = 0;
   if (this->txt != nullptr) {
@@ -211,7 +212,7 @@ void TxtReaderChapterSelectionActivity::renderScreen() {
   const int BASE_Y_CHAPTER = 80;    // 章节列表起始Y（两个选项占2行）
 
   // ========== 步骤1：绘制顶部「向前100章」选项 ==========
-  std::string skipBackText = "【向前100章】";
+  std::string skipBackText = L3("【向前100章】", "【向前100章】", "[Back 100]");
   int skipBackY = BASE_Y_SPECIAL;
   if (ITEM_SKIP_100_BACK == selectorIndex) {
   renderer.fillRect(10, skipBackY, 150, FIX_LINE_HEIGHT);
@@ -223,7 +224,7 @@ void TxtReaderChapterSelectionActivity::renderScreen() {
   //renderer.drawText(UI_10_FONT_ID, 20, skipBackY, skipBackText.c_str(), selectorIndex != ITEM_SKIP_100_BACK);
 
   // ========== 步骤2：绘制顶部「向后100章」选项 ==========
-  std::string skipForwardText = "【向后100章】";
+  std::string skipForwardText = L3("【向后100章】", "【向後100章】", "[Next 100]");
   int skipForwardY = BASE_Y_SPECIAL;
   if (ITEM_SKIP_100_FORWARD == selectorIndex) {
   renderer.fillRect(200, skipBackY, 150, FIX_LINE_HEIGHT);

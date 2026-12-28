@@ -1,4 +1,5 @@
 #include "RecentBooksActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 #include <SDCardManager.h>
@@ -129,14 +130,14 @@ void RecentBooksActivity::render() const {
   const auto pageHeight = renderer.getScreenHeight();
   auto metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, "阅读历史");
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L(Str::kReadingHistory));
 
   const int contentTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
   const int contentHeight = pageHeight - contentTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
 
   // Recent tab
   if (recentBooks.empty()) {
-    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, contentTop + 20, "没有阅读历史");
+    renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, contentTop + 20, L(Str::kNoReadingHistory));
   } else {
     GUI.drawList(
         renderer, Rect{0, contentTop, pageWidth, contentHeight}, recentBooks.size(), selectorIndex,
@@ -147,7 +148,7 @@ void RecentBooksActivity::render() const {
   }
 
   // Help text
-  const auto labels = mappedInput.mapLabels("« 主页", "打开", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L3("« 主页", "« 主頁", "« Home"), L(Str::kOpen), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

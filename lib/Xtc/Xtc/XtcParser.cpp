@@ -88,7 +88,7 @@ XtcError XtcParser::open(const char* filepath) {
     Serial.printf("[%lu] [XTC] Failed to read internal chapters: %s\n", millis(), errorToString(m_lastError));
     // 读取失败时创建默认章节，不退出
     m_chapters.clear();
-    std::string chapterName = m_title.empty() ? "全书" : m_title;
+    std::string chapterName = m_title.empty() ? defaultChapterTitle : m_title;
     ChapterInfo singleChapter{std::move(chapterName), 0, m_header.pageCount - 1};
     m_chapters.push_back(std::move(singleChapter));
     m_hasChapters = true;
@@ -321,7 +321,7 @@ XtcError XtcParser::readChapters() {
 
 make_default:
   {
-    std::string chapterName = m_title.empty() ? "全书" : m_title;
+    std::string chapterName = m_title.empty() ? defaultChapterTitle : m_title;
     ChapterInfo singleChapter{std::move(chapterName), 0,
                               static_cast<uint16_t>(m_header.pageCount - 1)};
     m_chapters.push_back(std::move(singleChapter));

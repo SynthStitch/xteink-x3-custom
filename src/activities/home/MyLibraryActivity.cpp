@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
@@ -223,7 +224,7 @@ void MyLibraryActivity::doSearch(const char* keyword) {
   if (searchResults.empty()) {
     // 提示文字适配char数组
     char emptyHint[128];
-    snprintf(emptyHint, sizeof(emptyHint), "未找到含'%s'的文件", SEARCH_KEYWORD);
+    snprintf(emptyHint, sizeof(emptyHint), L3("未找到含'%s'的文件", "未找到含'%s'的文件", "No files matching '%s'"), SEARCH_KEYWORD);
     Serial.printf("[搜索] %s\n", emptyHint);
   } else {
     Serial.printf("[搜索] 共找到 %d 个匹配文件\n", searchResults.size());
@@ -231,11 +232,15 @@ void MyLibraryActivity::doSearch(const char* keyword) {
 }
 // 打开键盘输入Activity（核心修复）
 void MyLibraryActivity::executeSearch() {
+  // 默认关键词仅用于中文界面
+  if (SETTINGS.systemLanguage == CrossPointSettings::LANG_EN && strcmp(SEARCH_KEYWORD, "赛博") == 0) {
+    SEARCH_KEYWORD[0] = '\0';
+  }
   // 清除现有子活动然后弹出输入框获取关键词
   exitActivity();
   updateRequired = true;
   enterNewActivity(new KeyboardEntryActivity(
-      renderer, mappedInput, "输入搜索关键词", SEARCH_KEYWORD, 10,
+      renderer, mappedInput, L3("输入搜索关键词", "輸入搜索關鍵詞", "Search for"), SEARCH_KEYWORD, 10,
       63,     // 最大长度63，与其它地方保持一致
       false,  // 非密码模式
       [this](const std::string& keyword) {
@@ -556,7 +561,7 @@ void MyLibraryActivity::loop() {
             // 关闭菜单并显示加载提示，防止卡在菜单页面
             xSemaphoreTake(renderingMutex, portMAX_DELAY);
             renderer.clearScreen();
-            GUI.drawPopup(renderer, "正在建立书籍索引...");
+            GUI.drawPopup(renderer, L3("正在建立书籍索引...", "正在建立書籍索引...", "Indexing book..."));
             renderer.displayBuffer(HalDisplay::FAST_REFRESH);
             xSemaphoreGive(renderingMutex);
             onSelectBook(fullPath, originalSourcePath);
@@ -565,7 +570,7 @@ void MyLibraryActivity::loop() {
         }
         case 1: { // 删除
           xSemaphoreTake(renderingMutex, portMAX_DELAY);
-          GUI.drawPopup(renderer, "正在删除...");
+          GUI.drawPopup(renderer, L3("正在删除...", "正在刪除...", "Deleting..."));
           xSemaphoreGive(renderingMutex);
           deleteFileOrDir(fullPath);
           if (isSearchMode) {
@@ -580,7 +585,7 @@ void MyLibraryActivity::loop() {
           hasCopyData = true;
           isCutMode = false;
           xSemaphoreTake(renderingMutex, portMAX_DELAY);
-          GUI.drawPopup(renderer, "已标记为复制，切换目录后粘贴");
+          GUI.drawPopup(renderer, L3("已标记为复制，切换目录后粘贴", "已標記為複製，切換目錄後粘貼", "Copied. Open a folder and paste."));
           xSemaphoreGive(renderingMutex);
           Serial.printf("[复制] 已选中：%s\n", copySourcePath.c_str());
           break;
@@ -590,7 +595,7 @@ void MyLibraryActivity::loop() {
           hasCopyData = true;
           isCutMode = true;
           xSemaphoreTake(renderingMutex, portMAX_DELAY);
-          GUI.drawPopup(renderer, "已标记为剪切，切换目录后粘贴");
+          GUI.drawPopup(renderer, L3("已标记为剪切，切换目录后粘贴", "已標記為剪切，切換目錄後粘貼", "Cut. Open a folder and paste."));
           xSemaphoreGive(renderingMutex);
           Serial.printf("[剪切] 已选中：%s\n", copySourcePath.c_str());
           break;
@@ -598,7 +603,7 @@ void MyLibraryActivity::loop() {
         case 4: { // 粘贴
           if (!hasCopyData) {
             xSemaphoreTake(renderingMutex, portMAX_DELAY);
-            GUI.drawPopup(renderer, "无待粘贴内容");
+            GUI.drawPopup(renderer, L3("无待粘贴内容", "無待粘貼內容", "Nothing to paste"));
             xSemaphoreGive(renderingMutex);
             break;
           }
@@ -608,7 +613,7 @@ void MyLibraryActivity::loop() {
           std::string fileName = copySourcePath.substr(lastSlash + 1);
           dstPath += fileName;
           xSemaphoreTake(renderingMutex, portMAX_DELAY);
-          GUI.drawPopup(renderer, "正在粘贴...");
+          GUI.drawPopup(renderer, L3("正在粘贴...", "正在粘貼...", "Pasting..."));
           xSemaphoreGive(renderingMutex);
           bool pasteSuccess = false;
           if (!copySourcePath.empty() && copySourcePath.back() == '/') {
@@ -634,7 +639,7 @@ void MyLibraryActivity::loop() {
           SETTINGS.libraryHomePath[sizeof(SETTINGS.libraryHomePath) - 1] = '\0';
           SETTINGS.saveToFile();
           xSemaphoreTake(renderingMutex, portMAX_DELAY);
-          const std::string homeMsg = std::string("已设为Home：") + basepath;
+          const std::string homeMsg = std::string(L3("已设为Home：", "已設為Home：", "Library home: ")) + basepath;
           GUI.drawPopup(renderer, homeMsg.c_str());
           xSemaphoreGive(renderingMutex);
           break;
@@ -760,7 +765,7 @@ void MyLibraryActivity::loop() {
         // 关闭菜单并显示加载提示，防止卡在菜单页面
         xSemaphoreTake(renderingMutex, portMAX_DELAY);
         renderer.clearScreen();
-        GUI.drawPopup(renderer, "正在建立书籍索引...");
+        GUI.drawPopup(renderer, L3("正在建立书籍索引...", "正在建立書籍索引...", "Indexing book..."));
         renderer.displayBuffer(HalDisplay::FAST_REFRESH);
         xSemaphoreGive(renderingMutex);
         onSelectBook(fullPath, originalSourcePath);
@@ -860,7 +865,7 @@ void MyLibraryActivity::render() const {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
   auto metrics = UITheme::getInstance().getMetrics();
-  auto folderName = basepath == "/" ? "SD卡" : basepath.substr(basepath.rfind('/') + 1).c_str();
+  auto folderName = basepath == "/" ? L3("SD卡", "SD卡", "SD card") : basepath.substr(basepath.rfind('/') + 1).c_str();
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName);
 
 
@@ -870,7 +875,7 @@ void MyLibraryActivity::render() const {
   if (hasCopyData && !copySourcePath.empty()) {
     const size_t lastSlash = copySourcePath.find_last_of('/');
     const std::string srcName = copySourcePath.substr(lastSlash + 1);
-    const std::string statusText = std::string(isCutMode ? "[剪切] " : "[复制] ") + srcName;
+    const std::string statusText = std::string(isCutMode ? L3("[剪切] ", "[剪切] ", "[Cut] ") : L3("[复制] ", "[複製] ", "[Copy] ")) + srcName;
     constexpr int statusBarH = 40;
     // 用淡灰背景区分状态栏
     renderer.fillRectDither(0, contentTop, pageWidth, statusBarH, Color::LightGray);
@@ -887,7 +892,7 @@ void MyLibraryActivity::render() const {
       // 先定义提示文本的基础部分
       char emptyHint[128];
       // 拼接 "未找到含'关键词'的文件"
-      snprintf(emptyHint, sizeof(emptyHint), "未找到含'%s'的文件", SEARCH_KEYWORD);
+      snprintf(emptyHint, sizeof(emptyHint), L3("未找到含'%s'的文件", "未找到含'%s'的文件", "No files matching '%s'"), SEARCH_KEYWORD);
       // 赋值给emptyText
       std::string emptyText = isSearchMode ? emptyHint : "No books found";
       renderer.drawText(UI_10_FONT_ID, metrics.contentSidePadding, contentTop + 20, emptyText.c_str());
@@ -915,11 +920,11 @@ void MyLibraryActivity::render() const {
 
   // Help text
   if (showingActionMenu) {
-    const auto labels = mappedInput.mapLabels("« 取消", "确认", "", "");
+    const auto labels = mappedInput.mapLabels(L3("« 取消", "« 取消", "Cancel"), L(Str::kConfirm), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else {
-    const char* confirmHint = SETTINGS.libraryLongPressMenu ? "打开" : "菜单";
-    const auto labels = mappedInput.mapLabels("« 返回", confirmHint, "上移", "下移");
+    const char* confirmHint = SETTINGS.libraryLongPressMenu ? L(Str::kOpen) : L3("菜单", "菜單", "Menu");
+    const auto labels = mappedInput.mapLabels(L(Str::kBack), confirmHint, L3("上移", "上移", "Up"), L3("下移", "下移", "Down"));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   }
 
@@ -927,9 +932,9 @@ void MyLibraryActivity::render() const {
   if (showingActionMenu) {
     // 最后一项根据当前显示模式动态更新
     char toggleLabel[20];
-    snprintf(toggleLabel, sizeof(toggleLabel), "7) %s", showAllFiles ? "显示书籍" : "显示全部");
-    const char* menuItems[] = {"1) 打开文件", "2) 删除文件", "3) 复制文件",
-                               "4) 剪切文件", "5) 粘贴文件", "6) 设为主页",
+    snprintf(toggleLabel, sizeof(toggleLabel), "7) %s", showAllFiles ? L3("显示书籍", "顯示書籍", "Books only") : L3("显示全部", "顯示全部", "Show all"));
+    const char* menuItems[] = {L3("1) 打开文件", "1) 打開文件", "1) Open"), L3("2) 删除文件", "2) 刪除文件", "2) Delete"), L3("3) 复制文件", "3) 複製文件", "3) Copy"),
+                               L3("4) 剪切文件", "4) 剪切文件", "4) Cut"), L3("5) 粘贴文件", "5) 粘貼文件", "5) Paste"), L3("6) 设为主页", "6) 設為主頁", "6) Set home"),
                                toggleLabel};
     const int menuItemCount = 7;
     constexpr int popupW = 170;
@@ -978,7 +983,7 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
   if (!preCheckHdHit) {
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
     renderer.clearScreen();
-    GUI.drawPopup(renderer, "加载中...");
+    GUI.drawPopup(renderer, L(Str::kLoading));
     xSemaphoreGive(renderingMutex);
   }
 
@@ -1005,7 +1010,7 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
         xSemaphoreTake(renderingMutex, portMAX_DELAY);
         renderer.clearScreen();
         renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight, cropX, cropY);
-        renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, "← 返回  确认 菜单");
+        renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, L3("← 返回  确认 菜单", "← 返回  確認 菜單", "← Back   OK: Menu"));
         renderer.displayBuffer(HalDisplay::HALF_REFRESH);
         xSemaphoreGive(renderingMutex);
         success = true;
@@ -1044,7 +1049,7 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
 
       if (hdSuccess) {
         // BW 预览 pass（含提示文字）
-        renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, "← 返回  确认 菜单");
+        renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, L3("← 返回  确认 菜单", "← 返回  確認 菜單", "← Back   OK: Menu"));
         renderer.displayBuffer(useHalf ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
         if (useHalf) delay(200);
         // GRAYSCALE_LSB pass
@@ -1082,7 +1087,7 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
         // 2a. 缓存命中：直接从 .pxc 渲染，跳过解码
         Serial.printf("[%lu] [PRV] Cache hit: %s\n", millis(), imagePath.c_str());
         if (ImageCache::renderFromCache(imagePath, renderer)) {
-          renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, "← 返回  确认 菜单");
+          renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, L3("← 返回  确认 菜单", "← 返回  確認 菜單", "← Back   OK: Menu"));
           renderer.displayBuffer(HalDisplay::HALF_REFRESH);
           success = true;
         } else {
@@ -1103,7 +1108,7 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
           renderConfig.cachePath = decodeCachePath;  // 解码时同步写 .pxc
 
           if (decoder->decodeToFramebuffer(imagePath, renderer, renderConfig)) {
-            renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, "← 返回  确认 菜单");
+            renderer.drawCenteredText(SMALL_FONT_ID, pageHeight - 28, L3("← 返回  确认 菜单", "← 返回  確認 菜單", "← Back   OK: Menu"));
             renderer.displayBuffer(HalDisplay::HALF_REFRESH);
             success = true;
             grayPreviewActive = false;  // BW 预览，屏幕不在灰阶状态
@@ -1127,14 +1132,14 @@ void MyLibraryActivity::previewImage(const std::string& imagePath) {
   } else {
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
     // 检查是否为非JPEG格式伪装成.jpg的情况
-    const char* errorMsg = "加载失败";
+    const char* errorMsg = L3("加载失败", "載入失敗", "Could not load image");
     if (StringUtils::checkFileExtension(imagePath, ".jpg") ||
         StringUtils::checkFileExtension(imagePath, ".jpeg")) {
       FsFile checkFile;
       if (SdMan.openFileForRead("JPG-CHECK", imagePath, checkFile)) {
         uint8_t header[3];
         if (checkFile.read(header, 3) != 3 || header[0] != 0xFF || header[1] != 0xD8 || header[2] != 0xFF) {
-          errorMsg = "该文件不是真正的JPEG格式";
+          errorMsg = L3("该文件不是真正的JPEG格式", "該文件不是真正的JPEG格式", "Not a valid JPEG file");
         }
         checkFile.close();
       }
@@ -1366,7 +1371,7 @@ bool MyLibraryActivity::generatePxcCache(const std::string& imagePath, const std
 
 // 图片预览时的三项菜单绘制
 void MyLibraryActivity::drawPreviewImageMenu() {
-  static constexpr const char* menuItems[] = {"设为关机壁纸", "删除图片"};
+  const char* menuItems[] = {L3("设为关机壁纸", "設為關機壁紙", "Set wallpaper"), L3("删除图片", "刪除圖片", "Delete image")};
   const char* const* items = menuItems;
   constexpr int MENU_COUNT = 2;
   static constexpr int popupW = 190;
@@ -1399,11 +1404,11 @@ void MyLibraryActivity::handlePreviewImageMenuAction() {
   // 0=设为关机壁纸, 1=删除图片
   if (previewImageMenuIndex == 0) {  // 设为关机壁纸
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
-    GUI.drawPopup(renderer, "正在设置...");
+    GUI.drawPopup(renderer, L3("正在设置...", "正在設置...", "Setting..."));
     xSemaphoreGive(renderingMutex);
     bool ok = setAsSleepWallpaperWithMode(currentPreviewPath, false);
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
-    GUI.drawPopup(renderer, ok ? "已设为关机壁纸" : "设置失败");
+    GUI.drawPopup(renderer, ok ? L3("已设为关机壁纸", "已設為關機壁紙", "Sleep wallpaper set") : L3("设置失败", "設置失敗", "Could not set wallpaper"));
     xSemaphoreGive(renderingMutex);
     delay(1000);
     isPreviewingImage = false;
@@ -1411,11 +1416,11 @@ void MyLibraryActivity::handlePreviewImageMenuAction() {
     updateRequired = true;
   } else {  // 删除图片（index 1）
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
-    GUI.drawPopup(renderer, "正在删除...");
+    GUI.drawPopup(renderer, L3("正在删除...", "正在刪除...", "Deleting..."));
     xSemaphoreGive(renderingMutex);
     bool ok = deleteFileOrDir(currentPreviewPath);
     xSemaphoreTake(renderingMutex, portMAX_DELAY);
-    GUI.drawPopup(renderer, ok ? "已删除" : "删除失败");
+    GUI.drawPopup(renderer, ok ? L3("已删除", "已刪除", "Deleted") : L3("删除失败", "刪除失敗", "Could not delete"));
     xSemaphoreGive(renderingMutex);
     delay(1000);
     isPreviewingImage = false;

@@ -1,4 +1,5 @@
 #include "KOReaderSyncActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 #include <WiFi.h>
@@ -280,7 +281,7 @@ void KOReaderSyncActivity::render() {
     renderer.drawCenteredText(UI_10_FONT_ID, 280, "No credentials configured", true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(UI_10_FONT_ID, 320, "Set up KOReader account in Settings");
 
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -353,7 +354,7 @@ void KOReaderSyncActivity::render() {
     }
     renderer.drawText(UI_10_FONT_ID, 20, optionY + optionHeight * 2, "Cancel", selectedOption != 2);
 
-    const auto labels = mappedInput.mapLabels("", "选择", "", "");
+    const auto labels = mappedInput.mapLabels("", L(Str::kSelect), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -363,7 +364,7 @@ void KOReaderSyncActivity::render() {
     renderer.drawCenteredText(UI_10_FONT_ID, 280, "No remote progress found", true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(UI_10_FONT_ID, 320, "Upload current position?");
 
-    const auto labels = mappedInput.mapLabels("取消", "上传", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kCancel), L3("上传", "上傳", "Upload"), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -372,7 +373,7 @@ void KOReaderSyncActivity::render() {
   if (state == UPLOAD_COMPLETE) {
     renderer.drawCenteredText(UI_10_FONT_ID, 300, "Progress uploaded!", true, EpdFontFamily::BOLD);
 
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -382,7 +383,7 @@ void KOReaderSyncActivity::render() {
     renderer.drawCenteredText(UI_10_FONT_ID, 280, "Sync failed", true, EpdFontFamily::BOLD);
     renderer.drawCenteredText(UI_10_FONT_ID, 320, statusMessage.c_str());
 
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;

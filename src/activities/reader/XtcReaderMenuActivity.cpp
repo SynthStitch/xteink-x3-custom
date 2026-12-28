@@ -4,6 +4,7 @@
 
 #include "AutoPageTurnIntervalActivity.h"
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -145,9 +146,9 @@ void XtcReaderMenuActivity::renderScreen() {
   // 进度摘要
   std::string progressLine;
   if (totalPages > 0) {
-    progressLine = "第 " + std::to_string(currentPage + 1) + "/" + std::to_string(totalPages) + " 页  |  ";
+    progressLine = L3("第 ", "第 ", "Page ") + std::to_string(currentPage + 1) + "/" + std::to_string(totalPages) + L3(" 页  |  ", " 頁  |  ", "  |  ");
   }
-  progressLine += "进度: " + std::to_string(bookProgressPercent) + "%";
+  progressLine += L3("进度: ", "進度: ", "Progress: ") + std::to_string(bookProgressPercent) + "%";
   renderer.drawCenteredText(UI_10_FONT_ID, 45 + contentY, progressLine.c_str());
 
   // 菜单列表
@@ -187,21 +188,21 @@ void XtcReaderMenuActivity::renderScreen() {
 
     // 翻页间隔：右侧显示秒数
     if (menuItems[i].action == MenuAction::PAGE_TURN_INTERVAL) {
-      const std::string value = std::to_string(SETTINGS.autoPageTurnInterval) + "秒";
+      const std::string value = std::to_string(SETTINGS.autoPageTurnInterval) + L3("秒", "秒", "s");
       const auto width = renderer.getTextWidth(UI_10_FONT_ID, value.c_str());
       renderer.drawText(UI_10_FONT_ID, contentX + contentWidth - 20 - width, displayY, value.c_str(), !isSelected);
     }
 
     // 抗锯齿：右侧显示开/关
     if (menuItems[i].action == MenuAction::ANTI_ALIAS) {
-      const char* value = pendingAntiAlias ? "开" : "关";
+      const char* value = pendingAntiAlias ? L3("开", "開", "On") : L3("关", "關", "Off");
       const auto width = renderer.getTextWidth(UI_10_FONT_ID, value);
       renderer.drawText(UI_10_FONT_ID, contentX + contentWidth - 20 - width, displayY, value, !isSelected);
     }
   }
 
   // 底部按键提示
-  const auto labels = mappedInput.mapLabels("« 返回", "选择", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kSelect), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

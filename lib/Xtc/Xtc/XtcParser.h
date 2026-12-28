@@ -24,6 +24,9 @@ namespace xtc {
  * Reads XTC files from SD card and extracts page data.
  * Designed for ESP32-C3's limited RAM (~380KB) using streaming.
  */
+// 无章节信息且无书名时的默认章节名，由应用层按界面语言设置
+inline const char* defaultChapterTitle = "全书";
+
 class XtcParser {
  public:
   XtcParser();

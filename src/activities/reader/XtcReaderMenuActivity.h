@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../ActivityWithSubactivity.h"
+#include "I18n.h"
 #include "LanguageMapper.h"
 
 class XtcReaderMenuActivity final : public ActivityWithSubactivity {
@@ -45,13 +46,13 @@ class XtcReaderMenuActivity final : public ActivityWithSubactivity {
 
   // 菜单项：自动翻页、翻页方式、翻页间隔、进度跳转、阅读方向、抗锯齿、清理缓存、返回主页
   const std::vector<MenuItem> menuItems = {
-      {MenuAction::AUTO_PAGE_TURN, "1) 自动翻页"},
-      {MenuAction::PAGE_TURN_INTERVAL, "2) 翻页间隔"},
-      {MenuAction::GO_TO_PERCENT,  "3) 进度跳转"},
-      {MenuAction::ROTATE_SCREEN,  "4) 阅读方向"},
-      {MenuAction::ANTI_ALIAS,     "5) 抗锯齿"},
-      {MenuAction::DELETE_CACHE,   "6) 清理缓存"},
-      {MenuAction::GO_HOME,        "7) 返回主页"},
+      {MenuAction::AUTO_PAGE_TURN, L3("1) 自动翻页", "1) 自動翻頁", "1) Auto page turn")},
+      {MenuAction::PAGE_TURN_INTERVAL, L3("2) 翻页间隔", "2) 翻頁間隔", "2) Turn interval")},
+      {MenuAction::GO_TO_PERCENT,  L3("3) 进度跳转", "3) 進度跳轉", "3) Go to %")},
+      {MenuAction::ROTATE_SCREEN,  L3("4) 阅读方向", "4) 閱讀方向", "4) Orientation")},
+      {MenuAction::ANTI_ALIAS,     L3("5) 抗锯齿", "5) 抗鋸齒", "5) Anti-aliasing")},
+      {MenuAction::DELETE_CACHE,   L3("6) 清理缓存", "6) 清理緩存", "6) Clear cache")},
+      {MenuAction::GO_HOME,        L3("7) 返回主页", "7) 返回主頁", "7) Home")},
   };
 
   int selectedIndex = 0;
@@ -66,12 +67,12 @@ class XtcReaderMenuActivity final : public ActivityWithSubactivity {
   const std::vector<const char*> orientationLabels = {
       getChineseName("Portrait"),
       getChineseName("Landscape CW"),
-      "按钮在上面",
+      L3("按钮在上面", "按鈕在上面", "Inverted"),
       getChineseName("Landscape CCW"),
   };
 
-  const std::vector<const char*> autoPageTurnLabels = {"关闭", "开启"};
-  const std::vector<const char*> pageTurnModeLabels = {"全屏翻页", "半屏卷帘"};
+  const std::vector<const char*> autoPageTurnLabels = {L3("关闭", "關閉", "Off"), L3("开启", "開啟", "On")};
+  const std::vector<const char*> pageTurnModeLabels = {L3("全屏翻页", "全屏翻頁", "Full page"), L3("半屏卷帘", "半屏捲簾", "Half-page roll")};
 
   int currentPage = 0;
   int totalPages = 0;

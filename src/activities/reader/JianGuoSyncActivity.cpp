@@ -6,6 +6,7 @@
 #include <base64.h>
 
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "MappedInputManager.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/UITheme.h"
@@ -69,7 +70,7 @@ void JianGuoSyncActivity::onEnter() {
   matchedFileName = "";         // 清空文件名
   matchedFileUrl = "";          // 清空文件 URL
   errorMessage.clear();
-  statusMessage = "检查 WiFi...";
+  statusMessage = L3("检查 WiFi...", "檢查 WiFi...", "Checking WiFi...");
   updateRequired = true;
   downloadProgress = 0;
   downloadTotal = 0;
@@ -81,7 +82,7 @@ void JianGuoSyncActivity::onEnter() {
   if (!SPIFFS.begin(true)) {
     Serial.println("[JG] SPIFFS 初始化失败");
     state = BrowserState::ERROR;
-    errorMessage = "存储初始化失败";
+    errorMessage = L3("存储初始化失败", "存儲初始化失敗", "SD card error");
     updateRequired = true;
   }
 
@@ -116,7 +117,7 @@ void JianGuoSyncActivity::loop() {
   if (state == BrowserState::ERROR) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       state = BrowserState::DOWNLOADING;
-      statusMessage = "重试中...";
+      statusMessage = L3("重试中...", "重試中...", "Retrying...");
       updateRequired = true;
       downloadProgressFile();
     } else if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -196,7 +197,7 @@ if (state == BrowserState::SHOWING_RESULT) {
       // 上传：上传当前进度
       Serial.printf("[%lu] [JG] 选择上传，当前章节：%d\n", millis(), currentSpineIndex);
       state = BrowserState::UPLOADING;
-      statusMessage = "上传中...";
+      statusMessage = L3("上传中...", "上傳中...", "Uploading...");
       updateRequired = true;
       uploadProgressFile();
     }
@@ -235,12 +236,12 @@ void JianGuoSyncActivity::render() const {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
-  renderer.drawCenteredText(UI_12_FONT_ID, 15, "阅读进度同步", true, EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15, L3("阅读进度同步", "閱讀進度同步", "Progress Sync"), true, EpdFontFamily::BOLD);
 
   // 检查 WiFi
   if (state == BrowserState::CHECK_WIFI) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, "连接 WiFi 中...");
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, L3("连接 WiFi 中...", "連接 WiFi 中...", "Connecting to WiFi..."));
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -248,7 +249,7 @@ void JianGuoSyncActivity::render() const {
 
   // 下载中
   if (state == BrowserState::DOWNLOADING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, "下载进度文件...");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, L3("下载进度文件...", "下載進度文件...", "Downloading progress..."));
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, statusMessage.c_str());
     if (downloadTotal > 0) {
         const int barWidth = pageWidth - 100;
@@ -257,7 +258,7 @@ void JianGuoSyncActivity::render() const {
         GUI.drawProgressBar(renderer, Rect{barX, barY, barWidth, 20}, 
                            downloadProgress, downloadTotal);
     }
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -265,9 +266,9 @@ void JianGuoSyncActivity::render() const {
 
   // 上传中
   if (state == BrowserState::UPLOADING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, "上传进度文件...");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, L3("上传进度文件...", "上傳進度文件...", "Uploading progress..."));
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, statusMessage.c_str());
-    const auto labels = mappedInput.mapLabels("返回", "", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -275,13 +276,13 @@ void JianGuoSyncActivity::render() const {
 
   // 显示结果（选择下载/上传）
   if (state == BrowserState::SHOWING_RESULT) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 50, "✓ 找到进度文件");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 50, L3("✓ 找到进度文件", "✓ 找到進度文件", "✓ Progress found"));
     
     char infoBuf[64];
-    snprintf(infoBuf, sizeof(infoBuf), "\u4e91\u7aef\u7ae0\u8282\uff1a%d \u4f4d\u7f6e\uff1a%d", lastExtractedChapterIndex, lastExtractedChapterPos);
+    snprintf(infoBuf, sizeof(infoBuf), L3("云端章节：%d 位置：%d", "雲端章節：%d 位置：%d", "Cloud chapter: %d  Position: %d"), lastExtractedChapterIndex, lastExtractedChapterPos);
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, infoBuf);
         
-    snprintf(infoBuf, sizeof(infoBuf), "\u672c\u5730\u7ae0\u8282\uff1a%d", currentSpineIndex);
+    snprintf(infoBuf, sizeof(infoBuf), L3("本地章节：%d", "本地章節：%d", "Local chapter: %d"), currentSpineIndex);
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 5, infoBuf);
 
     if (!lastExtractedBookName.empty()) {
@@ -295,20 +296,20 @@ void JianGuoSyncActivity::render() const {
     // 下载选项
     if (selectedOption == 0) {
       renderer.fillRect(0, optionY - 2, pageWidth - 1, optionHeight);
-      renderer.drawText(UI_10_FONT_ID, 20, optionY, "← 下载云端进度", false);
+      renderer.drawText(UI_10_FONT_ID, 20, optionY, L3("← 下载云端进度", "← 下載雲端進度", "← Use cloud progress"), false);
     } else {
-      renderer.drawText(UI_10_FONT_ID, 20, optionY, "  下载云端进度", true);
+      renderer.drawText(UI_10_FONT_ID, 20, optionY, L3("  下载云端进度", "  下載雲端進度", "  Use cloud progress"), true);
     }
 
     // 上传选项
     if (selectedOption == 1) {
       renderer.fillRect(0, optionY + optionHeight - 2, pageWidth - 1, optionHeight);
-      renderer.drawText(UI_10_FONT_ID, 20, optionY + optionHeight, "→ 上传本地进度", false);
+      renderer.drawText(UI_10_FONT_ID, 20, optionY + optionHeight, L3("→ 上传本地进度", "→ 上傳本地進度", "→ Upload local progress"), false);
     } else {
-      renderer.drawText(UI_10_FONT_ID, 20, optionY + optionHeight, "  上传本地进度", true);
+      renderer.drawText(UI_10_FONT_ID, 20, optionY + optionHeight, L3("  上传本地进度", "  上傳本地進度", "  Upload local progress"), true);
     }
 
-    const auto labels = mappedInput.mapLabels("返回", "选择", "左", "右");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), L(Str::kSelect), L(Str::kLeft), L(Str::kRight));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -316,23 +317,23 @@ void JianGuoSyncActivity::render() const {
 
   // 完成
   if (state == BrowserState::COMPLETE) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, "✓ 同步完成");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 30, L3("✓ 同步完成", "✓ 同步完成", "✓ Sync complete"));
     char infoBuf[64];
-    snprintf(infoBuf, sizeof(infoBuf), "章节：%d", lastExtractedChapterIndex);
+    snprintf(infoBuf, sizeof(infoBuf), L3("章节：%d", "章節：%d", "Chapter: %d"), lastExtractedChapterIndex);
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, infoBuf);
     if (!lastExtractedBookName.empty()) {
         renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 25, lastExtractedBookName.c_str());
     }
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight - 30, "按返回键退出");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight - 30, L3("按返回键退出", "按返回鍵退出", "Press Back to exit"));
     renderer.displayBuffer();
     return;
   }
 
   // 错误
   if (state == BrowserState::ERROR) {
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, "✗ 失败");
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 20, L3("✗ 失败", "✗ 失敗", "Failed"));
     renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 10, errorMessage.c_str());
-    const auto labels = mappedInput.mapLabels("返回", "重试", "", "");
+    const auto labels = mappedInput.mapLabels(L(Str::kBackShort), L(Str::kRetry), "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     renderer.displayBuffer();
     return;
@@ -344,7 +345,7 @@ void JianGuoSyncActivity::render() const {
 void JianGuoSyncActivity::checkAndConnectWifi() {
   if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
     state = BrowserState::DOWNLOADING;
-    statusMessage = "准备下载...";
+    statusMessage = L3("准备下载...", "準備下載...", "Preparing download...");
     updateRequired = true;
     downloadProgressFile();
     return;
@@ -368,7 +369,7 @@ void JianGuoSyncActivity::onWifiSelectionComplete(const bool connected) {
   if (connected) {
     Serial.printf("[%lu] [JG] WiFi已连接，开始下载进度文件\n", millis());
     state = BrowserState::DOWNLOADING;
-    statusMessage = "准备下载...";
+    statusMessage = L3("准备下载...", "準備下載...", "Preparing download...");
     updateRequired = true;
     downloadProgressFile();
   } else {
@@ -376,7 +377,7 @@ void JianGuoSyncActivity::onWifiSelectionComplete(const bool connected) {
     WiFi.disconnect();
     WiFi.mode(WIFI_OFF);
     state = BrowserState::ERROR;
-    errorMessage = "WiFi连接失败";
+    errorMessage = L(Str::kWifiConnectFailed);
     updateRequired = true;
   }
 }
@@ -388,7 +389,7 @@ void JianGuoSyncActivity::downloadProgressFile() {
     
     if (username.empty() || appPwd.empty()) {
         state = BrowserState::ERROR;
-        errorMessage = "请配置坚果云账号/应用密码";
+        errorMessage = L3("请配置坚果云账号/应用密码", "請配置堅果雲賬號/應用密碼", "Set up Nutstore in Settings first");
         updateRequired = true;
         return;
     }
@@ -410,7 +411,7 @@ void JianGuoSyncActivity::downloadProgressFile() {
 
     if (!client.connect("dav.jianguoyun.com", 443)) {
         state = BrowserState::ERROR;
-        errorMessage = "连接坚果云失败";
+        errorMessage = L3("连接坚果云失败", "連接堅果雲失敗", "Could not connect to Nutstore");
         updateRequired = true;
         return;
     }
@@ -471,7 +472,7 @@ void JianGuoSyncActivity::downloadProgressFile() {
 
     if (matchedFileName.empty()) {
         state = BrowserState::ERROR;
-        errorMessage = "未找到进度文件";
+        errorMessage = L3("未找到进度文件", "未找到進度文件", "No progress file found");
         updateRequired = true;
         return;
     }
@@ -492,7 +493,7 @@ void JianGuoSyncActivity::downloadProgressFile() {
     Serial.printf("[%lu] [JG] 下载进度文件\n", millis());
     Serial.printf("[JG] URL: %s\n", downloadUrl.c_str());
     Serial.printf("[JG] 用户: %s\n", username.c_str());
-    statusMessage = "正在下载...";
+    statusMessage = L3("正在下载...", "正在下載...", "Downloading...");
     updateRequired = true;
 
     // 执行下载（需要传递认证信息）
@@ -508,14 +509,14 @@ void JianGuoSyncActivity::downloadProgressFile() {
 
     if (result == HttpDownloader::OK) {
         Serial.printf("[%lu] [JG] 下载完成，开始解析...\n", millis());
-        statusMessage = "解析中...";
+        statusMessage = L3("解析中...", "解析中...", "Reading data...");
         updateRequired = true;
         parseAndCleanup();
     } else {
         state = BrowserState::ERROR;
         char codeStr[16];
         snprintf(codeStr, sizeof(codeStr), "HTTP %d", (int)result);
-        errorMessage = "下载失败: ";
+        errorMessage = L3("下载失败: ", "下載失敗: ", "Download failed: ");
         errorMessage += codeStr;
         Serial.printf("[%lu] [JG] 下载失败: %d\n", millis(), (int)result);
         updateRequired = true;
@@ -528,7 +529,7 @@ void JianGuoSyncActivity::parseAndCleanup() {
     FsFile tempFile;
     if (!SdMan.openFileForRead("JGsys", "/temp.json", tempFile)) {
         state = BrowserState::ERROR;
-        errorMessage = "无法打开临时文件";
+        errorMessage = L3("无法打开临时文件", "無法打開臨時文件", "Could not open temp file");
         updateRequired = true;
         return;
     }
@@ -698,7 +699,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
     
     if (username.empty() || appPwd.empty()) {
         state = BrowserState::ERROR;
-        errorMessage = "请配置坚果云账号/应用密码";
+        errorMessage = L3("请配置坚果云账号/应用密码", "請配置堅果雲賬號/應用密碼", "Set up Nutstore in Settings first");
         updateRequired = true;
         return;
     }
@@ -708,7 +709,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
     
     if (this->matchedFileUrl.empty()) {
         state = BrowserState::ERROR;
-        errorMessage = "文件 URL 为空";
+        errorMessage = L3("文件 URL 为空", "文件 URL 為空", "File URL is empty");
         updateRequired = true;
         return;
     }
@@ -728,7 +729,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
         state = BrowserState::ERROR;
         char codeStr[16];
         snprintf(codeStr, sizeof(codeStr), "HTTP %d", (int)downloadResult);
-        errorMessage = "下载文件失败：";
+        errorMessage = L3("下载文件失败：", "下載文件失敗：", "Download failed: ");
         errorMessage += codeStr;
         updateRequired = true;
         return;
@@ -738,7 +739,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
     FsFile tempFile;
     if (!SdMan.openFileForRead("JGsys", "/temp_upload.json", tempFile)) {
         state = BrowserState::ERROR;
-        errorMessage = "无法打开临时文件";
+        errorMessage = L3("无法打开临时文件", "無法打開臨時文件", "Could not open temp file");
         updateRequired = true;
         return;
     }
@@ -827,7 +828,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
     FsFile writeFile;
     if (!SdMan.openFileForWrite("JGsys", "/temp_upload.json", writeFile)) {
         state = BrowserState::ERROR;
-        errorMessage = "无法写入临时文件";
+        errorMessage = L3("无法写入临时文件", "無法寫入臨時文件", "Could not write temp file");
         updateRequired = true;
         return;
     }
@@ -847,7 +848,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
 
     if (!client.connect("dav.jianguoyun.com", 443)) {
         state = BrowserState::ERROR;
-        errorMessage = "连接坚果云失败";
+        errorMessage = L3("连接坚果云失败", "連接堅果雲失敗", "Could not connect to Nutstore");
         updateRequired = true;
         return;
     }
@@ -903,7 +904,7 @@ void JianGuoSyncActivity::uploadProgressFile() {
         state = BrowserState::ERROR;
         char codeStr[16];
         snprintf(codeStr, sizeof(codeStr), "HTTP %d", httpCode);
-        errorMessage = "上传失败：";
+        errorMessage = L3("上传失败：", "上傳失敗：", "Upload failed: ");
         errorMessage += codeStr;
         updateRequired = true;
     }

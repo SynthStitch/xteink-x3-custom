@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "MappedInputManager.h"
 #include "activities/settings/NumberSelectionActivity.h"
 #include "components/UITheme.h"
@@ -22,14 +23,14 @@ constexpr int IDX_LARGE_RIGHT_ACTION = 7;
 
 std::vector<TiltPageTurnSettingsActivity::TiltSettingItem> TiltPageTurnSettingsActivity::getSettingItems() const {
   return {
-      {"晃动角度", SettingItemType::NUMBER, 1, 90, 1, 5, "°", {}},
-      {"回正角度", SettingItemType::NUMBER, 0, 89, 1, 5, "°", {}},
-      {"倾斜持续时间", SettingItemType::NUMBER, 50, 2000, 50, 200, "ms", {}},
-      {"冷却时间", SettingItemType::NUMBER, 100, 5000, 100, 500, "ms", {}},
-      {"向左倾斜", SettingItemType::ENUM, 0, 1, 0, 0, "", {"上一页", "下一页"}},
-      {"向右倾斜", SettingItemType::ENUM, 0, 1, 0, 0, "", {"上一页", "下一页"}},
-      {"大幅度向左(>70°)", SettingItemType::ENUM, 0, 3, 0, 0, "", {"上一页", "下一页", "自动翻页", "打开菜单"}},
-      {"大幅度向右(>70°)", SettingItemType::ENUM, 0, 3, 0, 0, "", {"上一页", "下一页", "自动翻页", "打开菜单"}},
+      {L3("晃动角度", "晃動角度", "Tilt angle"), SettingItemType::NUMBER, 1, 90, 1, 5, "°", {}},
+      {L3("回正角度", "回正角度", "Return angle"), SettingItemType::NUMBER, 0, 89, 1, 5, "°", {}},
+      {L3("倾斜持续时间", "傾斜持續時間", "Hold time"), SettingItemType::NUMBER, 50, 2000, 50, 200, "ms", {}},
+      {L3("冷却时间", "冷卻時間", "Cooldown"), SettingItemType::NUMBER, 100, 5000, 100, 500, "ms", {}},
+      {L3("向左倾斜", "向左傾斜", "Tilt left"), SettingItemType::ENUM, 0, 1, 0, 0, "", {L(Str::kTapPrevPage), L(Str::kTapNextPage)}},
+      {L3("向右倾斜", "向右傾斜", "Tilt right"), SettingItemType::ENUM, 0, 1, 0, 0, "", {L(Str::kTapPrevPage), L(Str::kTapNextPage)}},
+      {L3("大幅度向左(>70°)", "大幅度向左(>70°)", "Far left (>70°)"), SettingItemType::ENUM, 0, 3, 0, 0, "", {L(Str::kTapPrevPage), L(Str::kTapNextPage), L3("自动翻页", "自動翻頁", "Auto page turn"), L3("打开菜单", "打開菜單", "Open menu")}},
+      {L3("大幅度向右(>70°)", "大幅度向右(>70°)", "Far right (>70°)"), SettingItemType::ENUM, 0, 3, 0, 0, "", {L(Str::kTapPrevPage), L(Str::kTapNextPage), L3("自动翻页", "自動翻頁", "Auto page turn"), L3("打开菜单", "打開菜單", "Open menu")}},
   };
 }
 
@@ -226,7 +227,7 @@ void TiltPageTurnSettingsActivity::renderScreen() {
   const auto pageHeight = renderer.getScreenHeight();
   auto metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, "晃动翻页设置");
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L3("晃动翻页设置", "晃動翻頁設置", "Tilt settings"));
 
   const int listTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
   const int listHeight = pageHeight - listTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
@@ -240,7 +241,7 @@ void TiltPageTurnSettingsActivity::renderScreen() {
       nullptr, nullptr,
       [this](int i) { return getValueDisplay(i); });
 
-  const auto labels = mappedInput.mapLabels("« 返回", "切换", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kToggle), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

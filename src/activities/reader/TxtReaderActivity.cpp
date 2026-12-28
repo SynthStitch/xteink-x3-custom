@@ -909,7 +909,7 @@ void TxtReaderActivity::handleMenuAction(EpubReaderMenuActivity::MenuAction acti
       // 构建书签标题
       std::string bmTitle;
       if (!titlePrefix.empty()) bmTitle = titlePrefix + "...";
-      bmTitle += "\xef\xbc\x88\xe7\xac\xac" + std::to_string(currentPage + 1) + "\xe9\xa1\xb5, " + std::to_string(percentInt) + "%\xef\xbc\x89";
+      bmTitle += L3("（第", "（第", " (p. ") + std::to_string(currentPage + 1) + L3("页, ", "頁, ", ", ") + std::to_string(percentInt) + L3("%）", "%）", "%)");
 
       Bookmark bm;
       bm.title = bmTitle;

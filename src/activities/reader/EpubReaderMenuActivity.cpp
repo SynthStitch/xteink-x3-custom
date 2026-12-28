@@ -5,6 +5,7 @@
 
 #include "AutoPageTurnIntervalActivity.h"
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "MappedInputManager.h"
 #include "activities/settings/SimpleBluetoothActivity.h"
 #include "activities/settings/FontSelectionActivity.h"
@@ -297,7 +298,7 @@ void EpubReaderMenuActivity::renderScreen() {
           return std::string(pageTurnModeLabels[SETTINGS.autoPageTurnMode ? 1 : 0]);
         }
         if (action == MenuAction::PAGE_TURN_INTERVAL) {
-          return std::to_string(SETTINGS.autoPageTurnInterval) + "秒";
+          return std::to_string(SETTINGS.autoPageTurnInterval) + L3("秒", "秒", "s");
         }
         if (action == MenuAction::LONG_PRESS_CONFIRM_MAPPING) {
           const uint8_t actionIdx = SETTINGS.longPressConfirmAction;
@@ -307,9 +308,9 @@ void EpubReaderMenuActivity::renderScreen() {
         if (action == MenuAction::BLUETOOTH_SETTINGS) {
           try {
             auto& btMgr = BluetoothHIDManager::getInstance();
-            return btMgr.isEnabled() ? "已开启" : "已关闭";
+            return btMgr.isEnabled() ? L(Str::kOn) : L(Str::kOff);
           } catch (...) {
-            return "错误";
+            return L(Str::kError);
           }
         }
         // 关键修复：没有值的菜单项显示">"表示有子菜单
@@ -317,7 +318,7 @@ void EpubReaderMenuActivity::renderScreen() {
       });
   
   // 按键提示
-  const auto labels = mappedInput.mapLabels("« 返回", "选择", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kSelect), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   
   renderer.displayBuffer();

@@ -31,43 +31,11 @@ namespace {
 bool needReloadQuotes = false;
 
 const char* getDefaultQuote(int index) {
-  static const char* const QUOTES_ZH_CN[] = {
-    "世上无难事，只怕有心人。",
-    "学而不厌，诲人不倦。",
-    "天道酬勤，厚德载物。",
-    "宁静致远，淡泊明志。",
-    "知行合一，止于至善。",
-    "锲而不舍，金石可镂。",
-    "海纳百川，有容乃大。",
-    "敏而好学，不耻下问。",
-    "温故知新，可以为师。",
-    "己所不欲，勿施于人。",
-    "三人行，必有我师。",
-    "读书破万卷，下笔如有神。",
-    "欲穷千里目，更上一层楼。",
-    "会当凌绝顶，一览众山小。",
-    "少壮不努力，老大徒伤悲。",
-  };
-  static const char* const QUOTES_ZH_TW[] = {
-    "世上無難事，只怕有心人。",
-    "學而不厭，誨人不倦。",
-    "天道酬勤，厚德載物。",
-    "寧靜致遠，淡泊明志。",
-    "知行合一，止於至善。",
-    "鍥而不捨，金石可鏤。",
-    "海納百川，有容乃大。",
-    "敏而好學，不恥下問。",
-    "溫故知新，可以為師。",
-    "己所不欲，勿施於人。",
-    "三人行，必有我師。",
-    "讀書破萬卷，下筆如有神。",
-    "欲窮千里目，更上一層樓。",
-    "會當凌絕頂，一覽眾山小。",
-    "少壯不努力，老大徒傷悲。",
-  };
+  // 格言文本统一维护在 I18n.h 的 kQuote1..kQuote15（枚举连续）
   constexpr int QUOTES_COUNT = 15;
+  static_assert(static_cast<int>(Str::kQuote15) - static_cast<int>(Str::kQuote1) + 1 == QUOTES_COUNT);
   if (index < 0 || index >= QUOTES_COUNT) index = 0;
-  return SETTINGS.systemLanguage == 0 ? QUOTES_ZH_CN[index] : QUOTES_ZH_TW[index];
+  return L(static_cast<Str>(static_cast<int>(Str::kQuote1) + index));
 }
 
 constexpr int DEFAULT_QUOTES_COUNT = 15;
@@ -264,7 +232,7 @@ void HomeActivity::loadRecentCovers(int coverWidth, int coverHeight) {
             // Try to generate thumbnail image for Continue Reading card
             if (!showingLoading) {
               showingLoading = true;
-              popupRect = GUI.drawPopup(renderer, "生成封面中...");
+              popupRect = GUI.drawPopup(renderer, L3("生成封面中...", "生成封面中...", "Creating covers..."));
             }
             GUI.fillPopupProgress(renderer, popupRect, 10 + progress * (90 / recentBooks.size()));
             bool success = epub.generateThumbBmp(coverWidth, coverHeight);

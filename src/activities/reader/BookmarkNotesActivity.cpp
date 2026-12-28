@@ -1,4 +1,5 @@
 #include "BookmarkNotesActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 
@@ -169,7 +170,7 @@ void BookmarkNotesActivity::renderScreen() {
   const auto pageHeight = renderer.getScreenHeight();
 
   // Title
-  renderer.drawCenteredText(UI_12_FONT_ID, 15, "书签笔记", EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15, L(Str::kBookmarkNotes), EpdFontFamily::BOLD);
 
   const int totalItems = static_cast<int>(items.size());
   const int startY = 60;
@@ -179,7 +180,7 @@ void BookmarkNotesActivity::renderScreen() {
   const int itemsPerPage = std::max(1, availableHeight / lineHeight);
 
   if (totalItems == 0) {
-    renderer.drawCenteredText(UI_10_FONT_ID, startY + 30, "暂无书签");
+    renderer.drawCenteredText(UI_10_FONT_ID, startY + 30, L3("暂无书签", "暫無書籤", "No bookmarks"));
   } else {
     // Calculate scroll offset to keep selector visible
     int scrollOffset = 0;
@@ -225,7 +226,7 @@ void BookmarkNotesActivity::renderScreen() {
     }
   }
 
-  const auto labels = mappedInput.mapLabels("« 返回", "选择", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kSelect), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

@@ -4,6 +4,7 @@
 #include <HalDisplay.h>
 
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "Epub.h"
 #include "EpubReaderActivity.h"
 #include "GbkToUtf8.h"
@@ -152,7 +153,7 @@ void ReaderActivity::onGoToTxtReader(std::unique_ptr<Txt> txt) {
   // 转换为EPUB模式
   // Check cache validity; convert if needed
   if (!TxtToEpubConverter::isCacheValid(txtPath, cacheDir)) {
-    const Rect popupRect = GUI.drawPopup(renderer, "正在转换TXT...");
+    const Rect popupRect = GUI.drawPopup(renderer, L3("正在转换TXT...", "正在轉換TXT...", "Converting TXT..."));
     renderer.displayBuffer();
     int lastProgressPct = -1;
     if (!TxtToEpubConverter::convert(txtPath, cacheDir, [&](int pct) {
@@ -199,7 +200,7 @@ void ReaderActivity::onGoToTxtReader(std::unique_ptr<Txt> txt) {
 std::unique_ptr<Txt> ReaderActivity::loadTxtWithConversion(const std::string& path) {
   // 检测是否需要GBK转UTF-8转换
   if (needsGbkToUtf8Conversion(path)) {
-    const Rect popupRect = GUI.drawPopup(renderer, "正在转换为UTF-8编码...");
+    const Rect popupRect = GUI.drawPopup(renderer, L3("正在转换为UTF-8编码...", "正在轉換為UTF-8編碼...", "Converting to UTF-8..."));
     renderer.displayBuffer();
   }
   
@@ -216,6 +217,11 @@ std::unique_ptr<Txt> ReaderActivity::loadTxtWithConversion(const std::string& pa
 
 void ReaderActivity::onEnter() {
   ActivityWithSubactivity::onEnter();
+
+  // Titles the book parsers generate themselves follow the UI language
+  txtSectionTitleFormat = L3("第%d节", "第%d節", "Section %d");
+  txtChapterTitleFormat = L3("第%d章", "第%d章", "Chapter %d");
+  xtc::defaultChapterTitle = L3("全书", "全書", "Whole book");
 
   if (initialBookPath.empty()) {
     goToLibrary();  // Start from root when entering via Browse
@@ -236,7 +242,7 @@ void ReaderActivity::onEnter() {
     }
     if (!SdMan.exists(bookCacheDir.c_str())) {
       renderer.clearScreen();
-      renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, "正在加载...章节多的书耗时较长", true,
+      renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, L3("正在加载...章节多的书耗时较长", "正在載入...章節多的書耗時較長", "Loading... big books take longer"), true,
                                 EpdFontFamily::BOLD);
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     }

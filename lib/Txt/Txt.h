@@ -25,6 +25,9 @@ struct ChapterData {
     uint32_t endOffset;      // 章节结束的字节偏移（可选，预留字段）
 };
 
+// 自动分节标题的格式（须且仅含一个 %d），由应用层按界面语言设置
+inline const char* txtSectionTitleFormat = "第%d节";
+
 class Txt {
   std::string filepath;       // 原始文件路径
   std::string effectivePath;  // 实际读取路径（UTF-8 缓存或原始文件）

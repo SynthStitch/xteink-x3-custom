@@ -4,6 +4,8 @@
 // 引入必要的头文件（strcmp依赖）
 #include <cstring>
 
+#include "CrossPointSettings.h"
+
 /**
  * @brief 英文设置项/选项 转 中文显示文本（底层逻辑仍用英文，仅显示层转换）
  * @param englishName 待转换的英文字符串（设置项名称/选项值）
@@ -13,6 +15,11 @@ static const char* getChineseName(const char* englishName) {
     // 空指针兜底
     if (englishName == nullptr) {
         return "";
+    }
+    // 英文界面：标签本身已是英文，不做映射
+    if (SETTINGS.systemLanguage != CrossPointSettings::LANG_ZH_CN &&
+        SETTINGS.systemLanguage != CrossPointSettings::LANG_ZH_TW) {
+        return englishName;
     }
 
     // --------------- 1. 主分类标题映射 ---------------

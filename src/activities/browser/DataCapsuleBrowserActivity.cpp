@@ -1067,7 +1067,7 @@ void DataCapsuleBrowserActivity::downloadBook(const DataCapsuleEntry& book) {
             // 标准扩展名，提示用户修改后缀
             state = BrowserState::ERROR;
             std::string ext = getStandardImageExtension(book.title);
-            errorMessage = "请将该文件后缀改为" + ext + "2再下载";
+            errorMessage = L3("请将该文件后缀改为", "請將該檔案後綴改為", "Rename extension to ") + ext + L3("2再下载", "2再下載", "2 first");
             updateRequired = true;
             return;
         }
@@ -1112,7 +1112,7 @@ void DataCapsuleBrowserActivity::downloadBook(const DataCapsuleEntry& book) {
     } else {
         state = BrowserState::ERROR;
         char codeStr[32];
-        snprintf(codeStr, sizeof(codeStr), "下载失败: HTTP %d", (int)result);
+        snprintf(codeStr, sizeof(codeStr), L3("下载失败: HTTP %d", "下載失敗: HTTP %d", "Get failed: HTTP %d"), (int)result);
         errorMessage = codeStr;
         Serial.printf("[DC] Download failed: %d\n", (int)result);
         updateRequired = true;

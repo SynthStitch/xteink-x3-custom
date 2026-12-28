@@ -322,7 +322,7 @@ void writeTocNcx(MinimalZipWriter& zip, const std::string& bookTitle, const std:
     const char* titlePtr = txt.getChapterTitlePtr(chapters[i].index);
     char fallback[32];
     if (!titlePtr || titlePtr[0] == '\0') {
-      snprintf(fallback, sizeof(fallback), "\xe7\xac\xac%d\xe7\xab\xa0", chapters[i].index + 1);
+      snprintf(fallback, sizeof(fallback), txtChapterTitleFormat, chapters[i].index + 1);
       titlePtr = fallback;
     }
     // 注意：章节标题已经是UTF-8编码（Txt类在解析时已从UTF-8缓存读取）
@@ -542,7 +542,7 @@ bool TxtToEpubConverter::convert(const std::string& txtPath, const std::string& 
     const char* titlePtr = txt.getChapterTitlePtr(ch.index);
     char fallbackTitle[32];
     if (!titlePtr || titlePtr[0] == '\0') {
-      snprintf(fallbackTitle, sizeof(fallbackTitle), "\xe7\xac\xac%d\xe7\xab\xa0", ch.index + 1);
+      snprintf(fallbackTitle, sizeof(fallbackTitle), txtChapterTitleFormat, ch.index + 1);
       titlePtr = fallbackTitle;
     }
 

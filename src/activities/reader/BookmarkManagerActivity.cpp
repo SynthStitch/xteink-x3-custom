@@ -1,4 +1,5 @@
 #include "BookmarkManagerActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 
@@ -155,7 +156,7 @@ void BookmarkManagerActivity::renderScreen() {
   const int contentY = hintGutterHeight;
 
   // Title
-  renderer.drawCenteredText(UI_12_FONT_ID, 15 + contentY, "书签管理", EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15 + contentY, L3("书签管理", "書籤管理", "Bookmarks"), EpdFontFamily::BOLD);
 
   const int totalItems = static_cast<int>(bookmarks.size());
   const int startY = 60 + contentY;
@@ -166,7 +167,7 @@ void BookmarkManagerActivity::renderScreen() {
   const int itemsPerPage = std::max(1, availableHeight / lineHeight);
 
   if (totalItems == 0) {
-    renderer.drawCenteredText(UI_10_FONT_ID, startY + 30, "暂无书签");
+    renderer.drawCenteredText(UI_10_FONT_ID, startY + 30, L3("暂无书签", "暫無書籤", "No bookmarks"));
   } else {
     // Calculate scroll offset
     int scrollOffset = 0;
@@ -189,21 +190,25 @@ void BookmarkManagerActivity::renderScreen() {
 
       if (deleteConfirmMode && idx == selectorIndex) {
         // Draw delete confirmation inline
-        const char* prompt = "删除?";
+        const char* prompt = L3("删除?", "刪除?", "Delete?");
         renderer.drawText(UI_10_FONT_ID, contentX + 10, displayY, prompt, true);
 
         const int btnY = displayY;
-        const int yesX = contentX + 80;
-        const int cancelX = contentX + 150;
+        const char* yesText = L3("[是]", "[是]", "[Yes]");
+        const char* cancelText = L3("[取消]", "[取消]", "[Cancel]");
+        const int yesWidth = renderer.getTextWidth(UI_10_FONT_ID, yesText);
+        const int cancelWidth = renderer.getTextWidth(UI_10_FONT_ID, cancelText);
+        const int yesX = contentX + 10 + renderer.getTextWidth(UI_10_FONT_ID, prompt) + 20;
+        const int cancelX = yesX + yesWidth + 24;
 
         if (deleteConfirmSelected) {
-          renderer.fillRect(yesX - 4, btnY, 40, lineHeight, true);
-          renderer.drawText(UI_10_FONT_ID, yesX, btnY, "[是]", false);
-          renderer.drawText(UI_10_FONT_ID, cancelX, btnY, "[取消]", true);
+          renderer.fillRect(yesX - 4, btnY, yesWidth + 8, lineHeight, true);
+          renderer.drawText(UI_10_FONT_ID, yesX, btnY, yesText, false);
+          renderer.drawText(UI_10_FONT_ID, cancelX, btnY, cancelText, true);
         } else {
-          renderer.drawText(UI_10_FONT_ID, yesX, btnY, "[是]", true);
-          renderer.fillRect(cancelX - 4, btnY, 56, lineHeight, true);
-          renderer.drawText(UI_10_FONT_ID, cancelX, btnY, "[取消]", false);
+          renderer.drawText(UI_10_FONT_ID, yesX, btnY, yesText, true);
+          renderer.fillRect(cancelX - 4, btnY, cancelWidth + 8, lineHeight, true);
+          renderer.drawText(UI_10_FONT_ID, cancelX, btnY, cancelText, false);
         }
       } else {
         // Truncate title to fit
@@ -225,7 +230,7 @@ void BookmarkManagerActivity::renderScreen() {
     }
   }
 
-  const auto labels = mappedInput.mapLabels("« 返回", "选择/长按删除", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L3("选择/长按删除", "選擇/長按刪除", "Hold: Del"), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

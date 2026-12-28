@@ -1,4 +1,5 @@
 #include "AutoPageTurnIntervalActivity.h"
+#include "I18n.h"
 
 #include <GfxRenderer.h>
 
@@ -106,10 +107,10 @@ void AutoPageTurnIntervalActivity::renderScreen() {
   renderer.clearScreen();
 
   // Title
-  renderer.drawCenteredText(UI_12_FONT_ID, 15, "翻页间隔", true, EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15, L3("翻页间隔", "翻頁間隔", "Page Turn Interval"), true, EpdFontFamily::BOLD);
 
   // Numeric interval value
-  const std::string intervalText = std::to_string(interval) + " 秒";
+  const std::string intervalText = std::to_string(interval) + L3(" 秒", " 秒", " s");
   renderer.drawCenteredText(UI_12_FONT_ID, 90, intervalText.c_str(), true, EpdFontFamily::BOLD);
 
   // Draw slider track.
@@ -133,10 +134,10 @@ void AutoPageTurnIntervalActivity::renderScreen() {
   renderer.fillRect(knobX, barY - 4, 4, barHeight + 8, true);
 
   // Hint text for step sizes.
-  renderer.drawCenteredText(SMALL_FONT_ID, barY + 30, "左/右: ±1秒  上/下: ±5秒", true);
+  renderer.drawCenteredText(SMALL_FONT_ID, barY + 30, L3("左/右: ±1秒  上/下: ±5秒", "左/右: ±1秒  上/下: ±5秒", "Left/Right: ±1s  Up/Down: ±5s"), true);
 
   // Button hints follow the current front button layout.
-  const auto labels = mappedInput.mapLabels("« 返回", "确定", "-", "+");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kConfirmShort), "-", "+");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

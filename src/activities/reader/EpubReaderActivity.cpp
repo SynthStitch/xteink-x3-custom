@@ -1052,10 +1052,10 @@ void EpubReaderActivity::loop() {
 
         if (deleted) {
           Serial.printf("[%lu] [ERS] File deleted successfully\n", millis());
-          GUI.drawPopup(renderer, "文件已删除");
+          GUI.drawPopup(renderer, L3("文件已删除", "文件已刪除", "File deleted"));
         } else {
           Serial.printf("[%lu] [ERS] Failed to delete file\n", millis());
-          GUI.drawPopup(renderer, "删除失败");
+          GUI.drawPopup(renderer, L3("删除失败", "刪除失敗", "Could not delete"));
         }
         renderer.displayBuffer();
         
@@ -1285,7 +1285,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       } else {
         // 关键修复：没有配置KOReader时，提示用户去系统设置
         xSemaphoreTake(renderingMutex, portMAX_DELAY);
-        GUI.drawPopup(renderer, "请先在系统设置中配置KOReader");
+        GUI.drawPopup(renderer, L3("请先在系统设置中配置KOReader", "請先在系統設置中配置KOReader", "Set up KOReader in Settings first"));
         renderer.displayBuffer();
         xSemaphoreGive(renderingMutex);
         delay(500);  // 显示0.5秒
@@ -1384,7 +1384,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
       if (!titlePrefix.empty()) {
         bmTitle = titlePrefix + "...";
       }
-      bmTitle += "（第" + std::to_string(currentPage) + "页, " + std::to_string(percentInt) + "%）";
+      bmTitle += L3("（第", "（第", " (p. ") + std::to_string(currentPage) + L3("页, ", "頁, ", ", ") + std::to_string(percentInt) + L3("%）", "%）", "%)");
 
       Bookmark bm;
       bm.title = bmTitle;
@@ -1409,7 +1409,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuActivity::MenuAction 
 
       // Show confirmation popup and defer menu exit to avoid use-after-free
       xSemaphoreTake(renderingMutex, portMAX_DELAY);
-      GUI.drawPopup(renderer, "书签已添加");
+      GUI.drawPopup(renderer, L(Str::kBookmarkAdded));
       renderer.displayBuffer();
       xSemaphoreGive(renderingMutex);
       pendingSubactivityExit = true;
@@ -1709,13 +1709,13 @@ void EpubReaderActivity::renderScreen() {
     rollingHalfTurned = false;
     
     // Draw title
-    renderer.drawCenteredText(UI_12_FONT_ID, 300, "已读完本书，是否删除？", true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(UI_12_FONT_ID, 300, L3("已读完本书，是否删除？", "已讀完本書，是否刪除？", "Book finished. Delete it?"), true, EpdFontFamily::BOLD);
     
     // Draw options - highlight selected one
     const int optionY = 450;
     const int optionSpacing = 120;
-    const char* cancelText = "取消";
-    const char* deleteText = "确定";
+    const char* cancelText = L(Str::kCancel);
+    const char* deleteText = L3("确定", "確定", "Delete");
     
     // Calculate positions to center the options
     int cancelWidth = renderer.getTextWidth(UI_12_FONT_ID, cancelText);
@@ -1811,7 +1811,7 @@ void EpubReaderActivity::renderScreen() {
                                   static_cast<bool>(SETTINGS.chinesePunctWidth), static_cast<bool>(SETTINGS.epubShowImages))) {
       Serial.printf("[%lu] [ERS] Cache not found, building...\n", millis());
 
-      const auto popupFn = [this]() { GUI.drawPopup(renderer, "加载章节中..."); };
+      const auto popupFn = [this]() { GUI.drawPopup(renderer, L3("加载章节中...", "載入章節中...", "Loading chapter...")); };
 
       if (!section->createSectionFile(SETTINGS.getReaderFontId(), SETTINGS.getReaderLineCompression(),
                                       SETTINGS.extraParagraphSpacing, SETTINGS.paragraphAlignment, viewportWidth,

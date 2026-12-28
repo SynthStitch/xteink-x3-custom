@@ -8,6 +8,9 @@
 //
 // Cache location: {cacheDir}/txt_{hash}/book.epub
 // Validity check: {cacheDir}/txt_{hash}/epub.meta  (stores TXT file size as uint32)
+// 无标题章节的回退标题格式（须且仅含一个 %d），由应用层按界面语言设置
+inline const char* txtChapterTitleFormat = "第%d章";
+
 class TxtToEpubConverter {
  public:
   // Returns true if a valid cached EPUB already exists for the given TXT file.

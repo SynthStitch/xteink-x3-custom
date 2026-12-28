@@ -8,6 +8,7 @@
 
 //目录跟随旋转
 #include "CrossPointSettings.h"
+#include "I18n.h"
 
 namespace {
 constexpr int SKIP_PAGE_MS = 700;
@@ -148,7 +149,7 @@ void XtcReaderChapterSelectionActivity::renderScreen() {
   const int totalChapters = (int)xtc->getmaxchapter(); // 实际总章节数
 
   const auto pageWidth = renderer.getScreenWidth();
-  renderer.drawCenteredText(UI_12_FONT_ID, 15, "目录", true, EpdFontFamily::BOLD);
+  renderer.drawCenteredText(UI_12_FONT_ID, 15, L3("目录", "目錄", "Contents"), true, EpdFontFamily::BOLD);
 
   const int FIX_LINE_HEIGHT = 29;
   const int BASE_Y = 60;

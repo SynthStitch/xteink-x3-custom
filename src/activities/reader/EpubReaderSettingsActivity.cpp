@@ -4,6 +4,7 @@
 #include <GfxRenderer.h>
 
 #include "CrossPointSettings.h"
+#include "I18n.h"
 #include "LanguageMapper.h"
 #include "MappedInputManager.h"
 #include "SettingsLists.h"
@@ -144,9 +145,9 @@ void EpubReaderSettingsActivity::toggleCurrentSetting() {
     config.largeStep = setting.valueRange.step * 5;
     config.isSigned = false;
     // 行间距特殊格式化：5-15 -> 0.5倍-1.5倍
-    if (strcmp(setting.name, "行间距") == 0) {
+    if (setting.key && strcmp(setting.key, "lineSpacing") == 0) {
       config.displayFormatter = [](int v) -> std::string {
-        return std::to_string(v / 10) + "." + std::to_string(v % 10) + "倍";
+        return std::to_string(v / 10) + "." + std::to_string(v % 10) + L(Str::kValTimes);
       };
     }
     
@@ -176,7 +177,7 @@ void EpubReaderSettingsActivity::render() const {
   const auto pageHeight = renderer.getScreenHeight();
   auto metrics = UITheme::getInstance().getMetrics();
 
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, "阅读设置");
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, L3("阅读设置", "閱讀設置", "Reading Style"));
 
   const int listTop = metrics.topPadding + metrics.headerHeight + metrics.verticalSpacing;
   const int listHeight = pageHeight - listTop - metrics.buttonHintsHeight - metrics.verticalSpacing;
@@ -189,7 +190,7 @@ void EpubReaderSettingsActivity::render() const {
       [this](int i) {
         std::string valueText;
         if (settings[i].type == SettingType::TOGGLE && settings[i].valuePtr != nullptr) {
-          valueText = SETTINGS.*(settings[i].valuePtr) ? "开启" : "关闭";
+          valueText = SETTINGS.*(settings[i].valuePtr) ? L3("开启", "開啟", "On") : L3("关闭", "關閉", "Off");
         } else if (settings[i].type == SettingType::ENUM && settings[i].valuePtr != nullptr) {
           const uint8_t value = SETTINGS.*(settings[i].valuePtr);
           valueText = getChineseName(settings[i].enumValues[value].c_str());
@@ -202,8 +203,8 @@ void EpubReaderSettingsActivity::render() const {
           valueText = std::to_string(static_cast<int>(SETTINGS.*(settings[i].signedValuePtr)));
         } else if (settings[i].type == SettingType::VALUE && settings[i].valuePtr != nullptr) {
           const int v = SETTINGS.*(settings[i].valuePtr);
-          if (strcmp(settings[i].name, "行间距") == 0) {
-            valueText = std::to_string(v / 10) + "." + std::to_string(v % 10) + "倍";
+          if (settings[i].key && strcmp(settings[i].key, "lineSpacing") == 0) {
+            valueText = std::to_string(v / 10) + "." + std::to_string(v % 10) + L(Str::kValTimes);
           } else {
             valueText = std::to_string(v);
           }
@@ -211,7 +212,7 @@ void EpubReaderSettingsActivity::render() const {
         return valueText;
       });
 
-  const auto labels = mappedInput.mapLabels("« 返回", "切换", "向上", "向下");
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L(Str::kToggle), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();
