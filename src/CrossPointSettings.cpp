@@ -309,7 +309,7 @@ void CrossPointSettings::resetToDefaults() {
   btKey5Code = 0x00; btKey5Action = 0xFF;
   btKey6Code = 0x00; btKey6Action = 0xFF;
   autoSyncTimeOnBoot = 0;
-  systemLanguage = 0;  // 简体中文
+  systemLanguage = LANG_EN;
   Serial.printf("[%lu] [CPS] Settings reset to defaults\n", millis());
 }
 
@@ -788,8 +788,8 @@ bool CrossPointSettings::loadFromFile() {
           globalNextPageModeEnabled = doc["globalNextPageModeEnabled"] | (uint8_t)0;
           wifiAlwaysReselect       = doc["wifiAlwaysReselect"]       | (uint8_t)1;
           directTxtRead            = doc["directTxtRead"]            | (uint8_t)1;
-          systemLanguage           = doc["systemLanguage"]           | (uint8_t)0;
-          if (systemLanguage > 1) systemLanguage = 0;
+          systemLanguage           = doc["systemLanguage"]           | (uint8_t)LANG_EN;
+          if (systemLanguage >= SYSTEM_LANGUAGE_COUNT) systemLanguage = LANG_EN;
           getString("libraryHomePath", libraryHomePath, sizeof(libraryHomePath));
           // Auto page turn
           autoPageTurnEnabled      = doc["autoPageTurnEnabled"]      | (uint8_t)0;

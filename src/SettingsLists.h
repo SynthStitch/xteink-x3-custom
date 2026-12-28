@@ -178,7 +178,7 @@ inline std::vector<SettingInfo> getSettingsList() {
 
       // --- System ---
       SettingInfo::Enum(L(Str::kSystemLanguage), &CrossPointSettings::systemLanguage,
-                        {L(Str::kLangSimplifiedChinese), L(Str::kLangTraditionalChinese)}, "systemLanguage", "System"),
+                        {L(Str::kLangSimplifiedChinese), L(Str::kLangTraditionalChinese), "English"}, "systemLanguage", "System"),
       SettingInfo::Toggle(L(Str::kAutoSyncTimeOnBoot), &CrossPointSettings::autoSyncTimeOnBoot, "autoSyncTimeOnBoot", "System"),
       SettingInfo::Toggle(L(Str::kWifiAlwaysReselect), &CrossPointSettings::wifiAlwaysReselect, "wifiAlwaysReselect", "System"),
       SettingInfo::Toggle(L(Str::kDirectTxtRead), &CrossPointSettings::directTxtRead, "directTxtRead", "System"),
@@ -227,16 +227,16 @@ inline std::vector<SettingInfo> getSettingsList() {
 
       // --- 坚果云配置 (web-only, uses CrossPointSettings char arrays) ---
       SettingInfo::String(L(Str::kJianGuoAccount), SETTINGS.jgUsername, sizeof(SETTINGS.jgUsername), "jgUsername",
-                          "坚果云配置"),
+                          L(Str::kJianGuoConfig)),
       SettingInfo::String(L(Str::kJianGuoAppPassword), SETTINGS.jgAppPassword, sizeof(SETTINGS.jgAppPassword), "jgAppPassword",
-                          "坚果云配置"),
+                          L(Str::kJianGuoConfig)),
       SettingInfo::String(L(Str::kJianGuoReadFolder), SETTINGS.jgBookFolder, sizeof(SETTINGS.jgBookFolder), "jgBookFolder",
-                          "坚果云配置"),
+                          L(Str::kJianGuoConfig)),
 
       // --- 数据胶囊配置 (WebDAV) ---
       SettingInfo::String(L(Str::kDataCapsuleUsername), SETTINGS.dcUsername, sizeof(SETTINGS.dcUsername), "dcUsername",
-                          "数据胶囊配置"),
+                          L(Str::kDataCapsuleConfig)),
       SettingInfo::String(L(Str::kDataCapsulePassword), SETTINGS.dcPassword, sizeof(SETTINGS.dcPassword), "dcPassword",
-                          "数据胶囊配置"),
+                          L(Str::kDataCapsuleConfig)),
   };
 }

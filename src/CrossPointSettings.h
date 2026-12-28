@@ -328,8 +328,9 @@ class CrossPointSettings {
   // 直读TXT文档：1=直接读取TXT（默认），0=转换为EPUB后打开
   uint8_t directTxtRead = 1;
 
-  // 系统语言：0=简体中文（默认），1=繁体中文
-  uint8_t systemLanguage = 0;
+  // 系统语言：0=简体中文，1=繁体中文，2=English（默认）
+  enum SYSTEM_LANGUAGE { LANG_ZH_CN = 0, LANG_ZH_TW = 1, LANG_EN = 2, SYSTEM_LANGUAGE_COUNT };
+  uint8_t systemLanguage = LANG_EN;
 
   ~CrossPointSettings() = default;
 

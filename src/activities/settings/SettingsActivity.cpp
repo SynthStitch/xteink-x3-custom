@@ -50,6 +50,28 @@ void SettingsActivity::onEnter() {
   Activity::onEnter();
   renderingMutex = xSemaphoreCreateMutex();
 
+  buildSettingsLists();
+
+  // Reset selection to first category
+  selectedCategoryIndex = 0;
+  selectedSettingIndex = 0;
+
+  // Initialize with first category (Display)
+  currentSettings = &displaySettings;
+  settingsCount = static_cast<int>(displaySettings.size());
+
+  // Trigger first update
+  updateRequired = true;
+
+  xTaskCreate(&SettingsActivity::taskTrampoline, "SettingsActivityTask",
+              4096,               // Stack size
+              this,               // Parameters
+              1,                  // Priority
+              &displayTaskHandle  // Task handle
+  );
+}
+
+void SettingsActivity::buildSettingsLists() {
   // Build per-category vectors from the shared settings list
   displaySettings.clear();
   readerSettings.clear();
@@ -119,25 +141,6 @@ void SettingsActivity::onEnter() {
     act.key = "checkUpdate";
     systemSettings.push_back(std::move(act));
   }
-
-
-  // Reset selection to first category
-  selectedCategoryIndex = 0;
-  selectedSettingIndex = 0;
-
-  // Initialize with first category (Display)
-  currentSettings = &displaySettings;
-  settingsCount = static_cast<int>(displaySettings.size());
-
-  // Trigger first update
-  updateRequired = true;
-
-  xTaskCreate(&SettingsActivity::taskTrampoline, "SettingsActivityTask",
-              4096,               // Stack size
-              this,               // Parameters
-              1,                  // Priority
-              &displayTaskHandle  // Task handle
-  );
 }
 
 void SettingsActivity::onExit() {
@@ -237,6 +240,15 @@ void SettingsActivity::toggleCurrentSetting() {
   } else if (setting.type == SettingType::ENUM && setting.valuePtr != nullptr) {
     const uint8_t currentValue = SETTINGS.*(setting.valuePtr);
     SETTINGS.*(setting.valuePtr) = (currentValue + 1) % static_cast<uint8_t>(setting.enumValues.size());
+    if (setting.valuePtr == &CrossPointSettings::systemLanguage) {
+      // Setting names were resolved with the old language; rebuild them ("setting" is invalid afterwards)
+      xSemaphoreTake(renderingMutex, portMAX_DELAY);
+      buildSettingsLists();
+      settingsCount = static_cast<int>(currentSettings->size());
+      xSemaphoreGive(renderingMutex);
+      SETTINGS.saveToFile();
+      return;
+    }
 #ifdef CROSSPOINT_X3
     // 切换到全局生效时，自动开启晃动翻页
     if (setting.valuePtr == &CrossPointSettings::tiltScope &&

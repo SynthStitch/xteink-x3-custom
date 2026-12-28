@@ -170,6 +170,7 @@ class SettingsActivity final : public ActivityWithSubactivity {
   void render() const;
   void enterCategory(int categoryIndex);
   void toggleCurrentSetting();
+  void buildSettingsLists();
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
