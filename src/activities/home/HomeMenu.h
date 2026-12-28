@@ -35,7 +35,7 @@ inline Row groupRow(Group group) {
               L3("主题、锁屏和状态栏", "主題、鎖屏和狀態欄", "Theme, wallpaper and status")};
     case Group::Buttons:
       return {Icon::Buttons, L3("按键", "按鍵", "Buttons"),
-              L3("按键映射和翻页方式", "按鍵映射和翻頁方式", "Button mapping and page turns")};
+              L3("按键映射和翻页方式", "按鍵映射和翻頁方式", "Buttons and page turns")};
     case Group::Time:
       return {Icon::Clock, L3("时间", "時間", "Time"),
               L3("时间同步和休眠时间", "時間同步和休眠時間", "Clock sync and sleep timer")};
@@ -108,7 +108,7 @@ struct HomeMenu {
                               L3("创建无线热点传书", "建立無線熱點傳書", "Start a WiFi hotspot")});
         add(Action::Bluetooth, {Icon::Bluetooth, L(Str::kBluetoothSettings),
                                 L3("连接蓝牙翻页器", "連接藍牙翻頁器", "Pair a page turner")});
-        const char* cloud = L3("下载云端书籍", "下載雲端書籍", "Download books from the cloud");
+        const char* cloud = L3("下载云端书籍", "下載雲端書籍", "Download cloud books");
         add(Action::Nutstore,
             {Icon::Cloud, L(Str::kJianGuoDisk), *SETTINGS.jgUsername ? cloud : L(Str::kJianGuoConfig)});
         add(Action::Capsule,

@@ -16,8 +16,9 @@ void UITheme::reload() {
   // Fixed lifetime: changing theme must not leak the old theme or invalidate in-flight draws.
   static const LyraTheme lyra;
   static const FengyanTheme fengyan;
-  static const CrossLinkTheme classic(false);
-  static const CrossLinkTheme pixel(true);
+  static const CrossLinkTheme classic(CrossLinkTheme::Style::Classic);
+  static const CrossLinkTheme pixel(CrossLinkTheme::Style::Pixel);
+  static const CrossLinkTheme sigil(CrossLinkTheme::Style::Sigil);
   currentCrossLink = nullptr;
   switch (SETTINGS.uiTheme) {
     case CrossPointSettings::CLASSIC:
@@ -31,11 +32,12 @@ void UITheme::reload() {
       currentThemeType = ThemeType::Lyra;
       break;
     default:
+      const bool useSigil = SETTINGS.uiTheme == CrossPointSettings::CYBER_SIGIL;
       const bool usePixel = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL;
-      currentCrossLink = usePixel ? &pixel : &classic;
+      currentCrossLink = useSigil ? &sigil : usePixel ? &pixel : &classic;
       currentTheme = currentCrossLink;
       currentMetrics = &CrossLink::metrics;
-      currentThemeType = usePixel ? ThemeType::CrossLinkPixel : ThemeType::CrossLinkV2;
+      currentThemeType = useSigil ? ThemeType::CyberSigil : usePixel ? ThemeType::CrossLinkPixel : ThemeType::CrossLinkV2;
   }
 }
 

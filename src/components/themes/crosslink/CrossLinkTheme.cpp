@@ -6,6 +6,7 @@
 #include <cstring>
 #include <ctime>
 #include "Artwork.h"
+#include "SigilArt.h"
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
@@ -14,6 +15,34 @@
 using namespace CrossLink;
 namespace {
 constexpr int margin = 16;
+
+// Draw packed ink only, so the two sides of a crest can share the same flash data.
+template <int Width, size_t N>
+void stamp(const GfxRenderer& r, const uint8_t (&bits)[N], int x, int y, bool mirror = false, int step = 1) {
+  static_assert(Width % 8 == 0 && N % (Width / 8) == 0);
+  for (int j = 0; j < int(N * 8 / Width); j += step) {
+    for (int i = 0; i < Width; i += step) {
+      if (bits[(j * Width + i) / 8] & (128 >> (i % 8))) {
+        r.fillRect(x + (mirror ? Width - 1 - i : i) / step, y + j / step, 1, 1);
+      }
+    }
+  }
+}
+
+void diamond(const GfxRenderer& r, int x, int y, int size, bool ink = true) {
+  for (int i = -size; i <= size; ++i) {
+    const int half = (size - std::abs(i)) / 2;
+    r.fillRect(x - half, y + i, 2 * half + 1, 1, ink);
+  }
+}
+
+void blade(const GfxRenderer& r, int x, int y, int width, int height) {
+  for (int j = 0; j < height; ++j) {
+    const int d = std::abs(2 * j - height);
+    const int inset = d * d / (height * 3);
+    r.fillRect(x + inset, y + j, width - inset * 2, 1);
+  }
+}
 
 void text(const GfxRenderer& r, int x, int y, int width, const char* label, bool ink = true, bool center = false) {
   const auto s = r.truncatedText(UI_10_FONT_ID, label, width);
@@ -44,7 +73,11 @@ void shelf(const GfxRenderer& r, int y) {
 }  // namespace
 
 void CrossLinkTheme::frame(const GfxRenderer& r, Rect b, bool selected) const {
-  if (pixel) {
+  if (sigil) {
+    r.drawRect(b.x, b.y, b.width, b.height, selected ? 3 : 1, true);
+    diamond(r, b.x, b.y + b.height / 2, 9);
+    diamond(r, b.x + b.width - 1, b.y + b.height / 2, 9);
+  } else if (pixel) {
     r.drawRect(b.x, b.y, b.width, b.height, selected ? 4 : 2, true);
     r.fillRect(b.x + 4, b.y + b.height + 1, b.width, 4);
     r.fillRect(b.x + b.width + 1, b.y + 4, 4, b.height);
@@ -69,6 +102,8 @@ void CrossLinkTheme::status(const GfxRenderer& r, Rect b, const char* title) con
   }
   if (title)
     text(r, b.x + margin, b.y, end - b.x - margin, title);
+  else if (sigil)
+    text(r, margin, b.y, end - margin, L3("赛博符文", "賽博符文", "C Y B E R   S I G I L"));
   else if (pixel)
     wordmark(r, b.x + margin, b.y + 11, L3("CrossLink", "CrossLink", "CrossLink"));
   else
@@ -91,7 +126,12 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
   for (int i = 0; i < 4; i++) {
     const int x = margin + i * span;
     const bool current = i == static_cast<int>(active);
-    if (pixel) {
+    if (sigil) {
+      if (current) blade(r, x + 5, 46, span - 10, 49);
+      else r.fillRect(x + 18, 94, span - 36, 1);
+      diamond(r, x + 2, 70, 10);
+      if (i == 3) diamond(r, width - margin - 2, 70, 10);
+    } else if (pixel) {
       if (current) {
         r.fillRect(x + 3, 46, span - 7, 50);
         hatch(r, x + 8, 96, span - 17, 6);
@@ -113,10 +153,17 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
       }
       if (!current) r.fillRect(x, 92, span, 2);
     }
-    icon(r, symbols[i], x + span / 2 - (pixel ? 16 : 20), 54, pixel, current != pixel);
-    if (current && focused) r.fillRect(x + span / 2 - 26, 88, 48, 5, !pixel);
+    icon(r, symbols[i], x + span / 2 - (pixel ? 16 : 20), 54, pixel, current != (pixel || sigil));
+    if (current && focused) r.fillRect(x + span / 2 - 26, 88, 48, 5, !(pixel || sigil));
   }
-  text(r, margin, 105, width - 2 * margin, title);
+  if (sigil && !focused) {
+    const auto fitted = r.truncatedText(UI_10_FONT_ID, title, 280);
+    text(r, 124, 105, width - 248, fitted.c_str(), true, true);
+    r.fillRect(22, 124, 88, 1);
+    r.fillRect(width - 110, 124, 88, 1);
+    diamond(r, 110, 124, 8);
+    diamond(r, width - 110, 124, 8);
+  } else text(r, margin, 105, width - 2 * margin, title);
   if (focused) {
     const auto label = L3("切换标签", "切換標籤", "Switch tab");
     const int w = r.getTextWidth(UI_10_FONT_ID, label) + 20;
@@ -143,7 +190,9 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
     if (!s || !*s) continue;
     const int x = 32 + i * w + (i >= 2 ? 32 : 0);
     const int mid = x + w / 2;
-    if (pixel)
+    if (sigil && (strcmp(s, L(Str::kBack)) == 0 || r.getTextWidth(UI_10_FONT_ID, s) <= w - 28))
+      blade(r, x, y, w, 39);
+    else if (pixel)
       r.fillRect(x + 1, y, w - 2, 38);
     else
       r.fillRoundedRect(x, y, w, 40, 8, i % 2 == 0, i % 2 == 1, false, false, Color::Black);
@@ -167,6 +216,10 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
 }
 
 void CrossLinkTheme::drawListSelection(const GfxRenderer& r, Rect b) const {
+  if (sigil) {
+    frame(r, b, true);
+    return;
+  }
   if (!pixel) {
     FengyanTheme::drawListSelection(r, b);
     return;
@@ -177,12 +230,22 @@ void CrossLinkTheme::drawListSelection(const GfxRenderer& r, Rect b) const {
 
 void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, int selected) const {
   const int w = r.getScreenWidth() - 2 * margin;
+  if (sigil && count <= 4) {
+    stamp<192>(r, Art::thorn, 65, 567);
+    stamp<192>(r, Art::thorn, 271, 567, true);
+    diamond(r, 264, 675, 23);
+  }
   const int stride = std::min(100, (r.getScreenHeight() - cardTop - footerHeight) / std::max(count, 1));
   for (int i = 0; i < count; i++) {
     const int y = cardTop + i * stride;
     const bool active = i == selected;
-    const bool ink = !(active && pixel);
-    if (pixel) {
+    const bool ink = !(active && (pixel || sigil));
+    if (sigil) {
+      if (active) blade(r, margin, y, w, stride - 4);
+      else r.fillRect(50, y + stride - 3, w - 68, 1);
+      diamond(r, 472, y + stride / 2, 14, ink);
+      diamond(r, 472, y + stride / 2, 6, !ink);
+    } else if (pixel) {
       if (active)
         r.fillRect(margin, y, w - 4, stride - 9);
       else
@@ -193,10 +256,12 @@ void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, 
       r.fillRect(margin, y + 8, 5, stride - 19);
     }
     const bool sub = rows[i].subtitle && *rows[i].subtitle;
-    icon(r, rows[i].icon, margin + 15, y + (stride - 54) / 2, pixel, ink, 3);
+    icon(r, rows[i].icon, margin + (sigil ? 23 : 15), y + (stride - 54) / 2, pixel, ink, 3);
     const int lineY = y + (stride - (sub ? 76 : 42)) / 2;
-    text(r, margin + 77, lineY, w - 92, rows[i].title, ink);
-    if (sub) text(r, margin + 77, lineY + 34, w - 92, rows[i].subtitle, ink);
+    const int labelX = margin + (sigil ? 80 : 77);
+    const int labelWidth = w - (sigil ? 122 : 92);
+    text(r, labelX, lineY, labelWidth, rows[i].title, ink);
+    if (sub) text(r, labelX, lineY + 34, labelWidth, rows[i].subtitle, ink);
   }
 }
 
@@ -220,6 +285,10 @@ void CrossLinkTheme::cover(const GfxRenderer& r, const RecentBook& book, int x, 
     r.fillRect(x + 11, y + 11, 3, h - 23);
     if (w > 110) hatch(r, x + 20, y + 21, w - 36, 6);
     hatch(r, x + 20, y + h - 27, w - 36, 6);
+  }
+  if (sigil) {
+    stamp<184>(r, Art::arc, x + (w - 92) / 2, y + h / 2 - 35, false, 2);
+    return;
   }
   icon(r, Icon::Book, x + w / 2 - 24, y + h / 2 - 24, pixel, true, 3);
 }
@@ -330,17 +399,6 @@ static void clockDigits(const GfxRenderer &r, int hour, int minute,
     r.fillRoundedRect(140, y, 10, 10, pixel ? 1 : 5, Color::Black);
 }
 
-static void readingOwl(const GfxRenderer &r, int y) {
-  static constexpr uint16_t rows[] = {0x4002, 0x6006, 0x7ffe, 0x599a, 0x381c,
-                                      0x6246, 0x6666, 0x6246, 0x381c, 0x1ff8,
-                                      0x6006, 0x9ff9, 0x8181, 0xc183, 0xc183,
-                                      0x4182, 0x718e, 0x1ff8, 0x366c};
-  for (int j = 0; j < 19; ++j)
-    for (int i = 0; i < 16; ++i)
-      if (rows[j] & (1 << i))
-        r.fillRect(378 + i * 5, y + j * 5, 5, 5);
-}
-
 void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
                               int seconds, int selected) const {
   const time_t now = time(nullptr);
@@ -349,49 +407,73 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
   const int day =
       valid ? (1900 + t.tm_year) * 10000 + (1 + t.tm_mon) * 100 + t.tm_mday : 0;
   const int radius = pixel ? 1 : 9;
-  // Folder tab and the folded edge along the right side.
-  if (selected >= 0) {
-    r.fillRect(20, 144, 350, 3);
-    for (int i = 0; i < 26; ++i)
-      r.fillRect(368 + i, 144 - i, 4, 3);
-    r.fillRect(394, 119, 106, 3);
-    r.fillRect(500, 119, 4, 25);
-    r.drawRoundedRect(413, 127, 68, 14, 2, radius, true);
+  if (sigil) {
+    stamp<184>(r, Art::arc, 30, 153);
+    stamp<184>(r, Art::arc, 314, 153, true);
+    stamp<104>(r, Art::mascot, 212, 146);
+    char timeText[10] = "--:--";
+    if (valid) strftime(timeText, sizeof(timeText), "%H:%M", &t);
+    text(r, 205, 291, 118, timeText, true, true);
+    char date[32] = "--";
+    if (valid) strftime(date, sizeof(date), "%Y / %m / %d", &t);
+    text(r, 20, 291, 175, date, true, true);
+    if (selected == 0) blade(r, 331, 289, 174, 43);
+    text(r, 340, 292, 156, L3("阅读", "閱讀", "Read"), selected != 0, true);
+    r.fillRect(30, 345, 468, 1);
+    diamond(r, 264, 345, 12);
+    stamp<192>(r, Art::thorn, 138, 703, false, 3);
+    stamp<192>(r, Art::thorn, 326, 703, true, 3);
+    diamond(r, 264, 725, 18);
+    r.fillRect(192, 725, 144, 1);
   } else {
-    r.fillRect(20, 144, 480, 3);
-  }
-  r.fillRect(500, 144, 4, 558);
-  r.fillRect(504, 148, 6, 559);
-  r.fillRect(20, 700, 484, 7);
-  for (int i = 22; i < 497; i += 14)
-    r.fillRect(i, 343, 8, 3);
+    // Folder tab and the folded edge along the right side.
+    if (selected >= 0) {
+      r.fillRect(20, 144, 350, 3);
+      for (int i = 0; i < 26; ++i)
+        r.fillRect(368 + i, 144 - i, 4, 3);
+      r.fillRect(394, 119, 106, 3);
+      r.fillRect(500, 119, 4, 25);
+      r.drawRoundedRect(413, 127, 68, 14, 2, radius, true);
+    } else {
+      r.fillRect(20, 144, 480, 3);
+    }
+    r.fillRect(500, 144, 4, 558);
+    r.fillRect(504, 148, 6, 559);
+    r.fillRect(20, 700, 484, 7);
+    for (int i = 22; i < 497; i += 14)
+      r.fillRect(i, 343, 8, 3);
 
-  r.drawRoundedRect(34, 157, 450, 172, selected == 0 ? 4 : 2, radius, true);
-  clockDigits(r, valid ? (t.tm_hour + 11) % 12 + 1 : -1, t.tm_min, pixel);
-  readingOwl(r, 178 + (t.tm_min % 2) * 4);
-  if (valid) {
-    const char *days[] = {L3("周日", "週日", "SUN"), L3("周一", "週一", "MON"),
-                          L3("周二", "週二", "TUE"), L3("周三", "週三", "WED"),
-                          L3("周四", "週四", "THU"), L3("周五", "週五", "FRI"),
-                          L3("周六", "週六", "SAT")};
-    text(r, 258, 168, 100,
-         t.tm_hour < 12 ? L3("上午", "上午", "AM") : L3("下午", "下午", "PM"));
-    text(r, 258, 204, 100, days[t.tm_wday]);
-    char date[64];
-    if (SETTINGS.systemLanguage == 2)
-      strftime(date, sizeof(date), "%d %B %Y", &t);
-    else
-      snprintf(date, sizeof(date),
-               L3("%d年%d月%d日", "%d年%d月%d日", "%d-%d-%d"), 1900 + t.tm_year,
-               t.tm_mon + 1, t.tm_mday);
-    text(r, 50, 241, 314, date);
-  } else {
-    text(r, 50, 241, 314, L3("时钟未设置", "時鐘未設定", "Clock unset"));
+    r.drawRoundedRect(34, 157, 450, 172, selected == 0 ? 4 : 2, radius, true);
+    clockDigits(r, valid ? (t.tm_hour + 11) % 12 + 1 : -1, t.tm_min, pixel);
+    stamp<104>(r, Art::mascot, 365, 169 + (t.tm_min % 2) * 3);
+    if (valid) {
+      const char *days[] = {L3("周日", "週日", "SUN"), L3("周一", "週一", "MON"),
+                            L3("周二", "週二", "TUE"), L3("周三", "週三", "WED"),
+                            L3("周四", "週四", "THU"), L3("周五", "週五", "FRI"),
+                            L3("周六", "週六", "SAT")};
+      text(r, 258, 168, 100,
+           t.tm_hour < 12 ? L3("上午", "上午", "AM") : L3("下午", "下午", "PM"));
+      text(r, 258, 204, 100, days[t.tm_wday]);
+      char date[64];
+      if (SETTINGS.systemLanguage == 2)
+        strftime(date, sizeof(date), "%d %B %Y", &t);
+      else
+        snprintf(date, sizeof(date),
+                 L3("%d年%d月%d日", "%d年%d月%d日", "%d-%d-%d"), 1900 + t.tm_year,
+                 t.tm_mon + 1, t.tm_mday);
+      text(r, 50, 241, 314, date);
+    } else {
+      text(r, 50, 241, 314, L3("时钟未设置", "時鐘未設定", "Clock unset"));
+    }
+    icon(r, Icon::Book, 50, 282, pixel);
+    text(r, 94, 279, 370, L3("打开阅读页", "打開閱讀頁", "Open reading view"));
   }
-  icon(r, Icon::Book, 50, 282, pixel);
-  text(r, 94, 279, 370, L3("打开阅读页", "打開閱讀頁", "Open reading view"));
 
   auto panel = [&](int x, int y, int w, int h) {
+    if (sigil) {
+      frame(r, Rect{x, y, w, h}, false);
+      return;
+    }
     r.drawRoundedRect(x, y, w, h, 2, radius, true);
     if (pixel)
       hatch(r, x + 4, y + h, w, 4);

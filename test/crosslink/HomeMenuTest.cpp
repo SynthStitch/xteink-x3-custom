@@ -69,8 +69,9 @@ static void checkMenu(int count, bool notes, bool opds) {
     fits(menu.title, 528 - 32 - 180);  // Leave space for the tab focus hint.
     if (tab != Tab::Books) {
       for (int i = tab == Tab::History ? count : 0; i < menu.count; ++i) {
-        fits(menu.rows[i].title, 528 - 32 - 92);
-        if (menu.rows[i].subtitle) fits(menu.rows[i].subtitle, 528 - 32 - 92);
+        const int width = SETTINGS.uiTheme == CrossPointSettings::CYBER_SIGIL ? 374 : 404;
+        fits(menu.rows[i].title, width);
+        if (menu.rows[i].subtitle) fits(menu.rows[i].subtitle, width);
       }
     }
   }
@@ -90,7 +91,7 @@ int main() {
         for (bool opds : {false, true}) {
           SETTINGS.jgUsername[0] = notes ? 'a' : 0;
           SETTINGS.dcUsername[0] = opds ? 'a' : 0;
-          for (auto theme : {CrossPointSettings::CROSSLINK_V2, CrossPointSettings::CROSSLINK_PIXEL}) {
+          for (auto theme : {CrossPointSettings::CROSSLINK_V2, CrossPointSettings::CROSSLINK_PIXEL, CrossPointSettings::CYBER_SIGIL}) {
             SETTINGS.uiTheme = theme;
             checkMenu(count, notes, opds);
           }
