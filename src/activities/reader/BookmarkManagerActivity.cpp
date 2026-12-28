@@ -230,7 +230,7 @@ void BookmarkManagerActivity::renderScreen() {
     }
   }
 
-  const auto labels = mappedInput.mapLabels(L(Str::kBack), L3("选择/长按删除", "選擇/長按刪除", "Hold: Del"), L(Str::kMoveUp), L(Str::kMoveDown));
+  const auto labels = mappedInput.mapLabels(L(Str::kBack), L3("选择/长按删除", "選擇/長按刪除", "Hold:Del"), L(Str::kMoveUp), L(Str::kMoveDown));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
   renderer.displayBuffer();

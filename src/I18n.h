@@ -41,7 +41,7 @@
   STR(kClear,             "清除",            "清除", "Clear") \
   STR(kSet,               "设置",            "設置", "Set") \
   STR(kNextPage,          "下一页 »",        "下一頁 »", "Next »") \
-  STR(kLongPressRetry,    "长按重试",        "長按重試", "Hold: Try") \
+  STR(kLongPressRetry,    "长按重试",        "長按重試", "Hold:Try") \
   STR(kPleaseWait,        "请稍候...",       "請稍候...", "Please wait...") \
   STR(kLoading,           "加载中...",       "載入中...", "Loading...") \
   STR(kRefreshing,        "刷新中...",       "刷新中...", "Refreshing...") \

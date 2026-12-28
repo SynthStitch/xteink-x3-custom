@@ -141,6 +141,11 @@ void SettingsActivity::buildSettingsLists() {
     act.key = "checkUpdate";
     systemSettings.push_back(std::move(act));
   }
+
+  if (currentSettings) {
+    settingsCount = static_cast<int>(currentSettings->size());
+    if (selectedSettingIndex < 0 || selectedSettingIndex > settingsCount) selectedSettingIndex = 0;
+  }
 }
 
 void SettingsActivity::onExit() {
@@ -161,6 +166,15 @@ void SettingsActivity::onExit() {
 void SettingsActivity::loop() {
   if (subActivity) {
     subActivity->loop();
+    if (resetFinished) {
+      xSemaphoreTake(renderingMutex, portMAX_DELAY);
+      resetFinished = false;
+      exitActivity();
+      UITheme::getInstance().reload();
+      buildSettingsLists();
+      updateRequired = true;
+      xSemaphoreGive(renderingMutex);
+    }
     return;
   }
   bool hasChangedCategory = false;
@@ -244,7 +258,6 @@ void SettingsActivity::toggleCurrentSetting() {
       // Setting names were resolved with the old language; rebuild them ("setting" is invalid afterwards)
       xSemaphoreTake(renderingMutex, portMAX_DELAY);
       buildSettingsLists();
-      settingsCount = static_cast<int>(currentSettings->size());
       xSemaphoreGive(renderingMutex);
       SETTINGS.saveToFile();
       return;
@@ -414,8 +427,8 @@ void SettingsActivity::toggleCurrentSetting() {
       xSemaphoreTake(renderingMutex, portMAX_DELAY);
       exitActivity();
       enterNewActivity(new ResetSettingsActivity(renderer, mappedInput, [this] {
-        exitActivity();
-        updateRequired = true;
+        // Rebuild after the child's loop returns, so the callback stays alive.
+        resetFinished = true;
       }));
       xSemaphoreGive(renderingMutex);
     } else if (strcmp(actKey, "customStatusBar") == 0) {
@@ -512,7 +525,7 @@ void SettingsActivity::render() const {
           valueText = value ? L(Str::kOn) : L(Str::kOff);
         } else if (settings[i].type == SettingType::ENUM && settings[i].valuePtr != nullptr) {
           const uint8_t value = SETTINGS.*(settings[i].valuePtr);
-          valueText = settings[i].enumValues[value];
+          if (value < settings[i].enumValues.size()) valueText = settings[i].enumValues[value];
         } else if (settings[i].type == SettingType::ENUM && settings[i].valueGetter) {
           const uint8_t idx = settings[i].valueGetter();
           if (idx < static_cast<uint8_t>(settings[i].enumValues.size())) {
