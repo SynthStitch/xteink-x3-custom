@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 #include "components/themes/fengyan/FengyanTheme.h"
 
 namespace CrossLink {
@@ -13,6 +14,13 @@ constexpr ThemeMetrics metrics = [] {
 
 enum class Tab { Books, History, Transfer, Settings, Count };
 enum class Icon { Book, Shelf, Cast, Sliders, Display, Buttons, Clock, Gear, Wifi, Hotspot, Bluetooth, Cloud, Notes };
+struct Dashboard {
+  std::string tasks[5];
+  int goal = 30;
+  int date = 0;
+  int temperature = 0, high = 0, low = 0;
+};
+
 struct Row {
   Icon icon;
   const char* title;
@@ -35,6 +43,7 @@ class CrossLinkTheme final : public FengyanTheme {
                        bool force = false) const override;
   void drawTabs(const GfxRenderer& r, CrossLink::Tab active, bool focused, const char* title) const;
   void drawRows(const GfxRenderer& r, const CrossLink::Row* rows, int count, int selected) const;
+  void drawHome(const GfxRenderer& r, const CrossLink::Dashboard& data, int seconds, int selected) const;
   void drawBooks(const GfxRenderer& r, const std::vector<RecentBook>& books, int selected, const char* quote,
                  const char* last, const char* total) const;
 };

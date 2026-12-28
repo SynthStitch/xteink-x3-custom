@@ -4,6 +4,8 @@
 #include <SDCardManager.h>
 #include <Serialization.h>
 
+#include <ctime>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -25,6 +27,8 @@ bool ReadingStats::saveToFile() const {
 
   // 写入总阅读时长
   serialization::writePod(outputFile, totalReadingTime);
+  serialization::writePod(outputFile, dayKey);
+  serialization::writePod(outputFile, todaySeconds);
   outputFile.close();
   return true;
 }
@@ -39,8 +43,25 @@ bool ReadingStats::loadFromFile() {
 
   // 读取总阅读时长
   serialization::readPod(inputFile, totalReadingTime);
+  // Older files contain just the lifetime total.
+  if (inputFile.size() >= 3 * sizeof(int)) {
+    serialization::readPod(inputFile, dayKey);
+    serialization::readPod(inputFile, todaySeconds);
+  }
   inputFile.close();
   return true;
+}
+
+static int localDay(tm& local) {
+  const time_t now = time(nullptr);
+  if (!localtime_r(&now, &local) || local.tm_year < 120) return 0;
+  return (1900 + local.tm_year) * 10000 + (local.tm_mon + 1) * 100 + local.tm_mday;
+}
+
+int ReadingStats::today() const {
+  tm local{};
+  const int day = localDay(local);
+  return !day ? -1 : day == dayKey ? todaySeconds : 0;
 }
 
 void ReadingStats::startSession() {
@@ -54,11 +75,20 @@ void ReadingStats::endSession() {
     // 计算本次阅读时长（秒），使用无符号减法避免溢出问题
     sessionReadingTime = (int)((currentTime - sessionStartTime) / 1000);
     totalReadingTime += sessionReadingTime;
+    tm local{};
+    const int day = localDay(local);
+    if (day) {
+      if (dayKey != day) todaySeconds = 0;
+      dayKey = day;
+      const int sinceMidnight = local.tm_hour * 3600 + local.tm_min * 60 + local.tm_sec;
+      todaySeconds += std::min(sessionReadingTime, sinceMidnight);
+    }
     sessionStartTime = 0;
   }
 }
 
 void ReadingStats::reset() {
+  dayKey = todaySeconds = 0;
   totalReadingTime = 0;
   sessionReadingTime = 0;
   sessionStartTime = 0;

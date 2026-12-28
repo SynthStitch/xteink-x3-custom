@@ -8,6 +8,8 @@
 namespace CrossLink {
 enum class Group { Display, Buttons, Time, System, Count };
 enum class Action {
+  Reading,
+  Clouds,
   Resume,
   Library,
   History,
@@ -44,6 +46,7 @@ inline Row groupRow(Group group) {
 // The rows shown and the actions accepted by the buttons come from the same snapshot.
 // Book title and author pointers are valid for the lifetime of HomeActivity's recentBooks.
 struct HomeMenu {
+  bool dashboard = false;
   Tab tab = Tab::Books;
   int selected = 0;  // -1 puts focus on the tab strip
   int count = 0;
@@ -58,7 +61,19 @@ struct HomeMenu {
     rows[count++] = row;
   }
 
+  void home() {
+    tab = Tab::Books;
+    dashboard = true;
+    selected = count = 0;
+    title = L3("主页", "主頁", "Home");
+    add(Action::Reading);
+    add(Action::Wifi);
+    add(Action::Bluetooth);
+    add(Action::Clouds);
+  }
+
   void open(Tab next, const std::vector<RecentBook>& books, bool notes, bool opds) {
+    dashboard = false;
     tab = next;
     count = 0;
     selected = 0;
@@ -113,6 +128,7 @@ struct HomeMenu {
     }
     constexpr int n = static_cast<int>(Tab::Count);
     open(static_cast<Tab>((static_cast<int>(tab) + n + delta) % n), books, notes, opds);
+    if (tab == Tab::Books) home();
     selected = -1;
   }
 };

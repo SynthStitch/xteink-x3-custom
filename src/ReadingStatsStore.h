@@ -4,6 +4,9 @@
 
 // 阅读统计数据
 struct ReadingStats {
+  int dayKey = 0;
+  int todaySeconds = 0;
+  int today() const;
   int totalReadingTime = 0;    // 总阅读时长（秒）
   int sessionReadingTime = 0;  // 本次阅读时长（秒）
   unsigned long sessionStartTime = 0;  // 本次开始时间（millis）
@@ -34,6 +37,7 @@ public:
   void saveToFile() const { stats.saveToFile(); }
   bool loadFromFile() { return stats.loadFromFile(); }
   
+  int getTodaySeconds() const { return stats.today(); }
   int getTotalReadingTime() const { return stats.totalReadingTime; }
   int getSessionReadingTime() const { return stats.sessionReadingTime; }
   

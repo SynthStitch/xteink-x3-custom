@@ -19,6 +19,8 @@ class HomeActivity final : public Activity {
   SemaphoreHandle_t renderingMutex = nullptr;
   int selectorIndex = 0;
   CrossLink::HomeMenu menu;
+  CrossLink::Dashboard dashboard;
+  long clockMinute = -1;
   const std::function<void(CrossLink::Action, int)> openSection;
   void handleTabs();
   void drawDashboard(const CrossLinkTheme& theme);

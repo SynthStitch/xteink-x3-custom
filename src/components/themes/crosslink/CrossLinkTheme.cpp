@@ -300,3 +300,141 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     text(r, x + 3, top + (pixel ? 37 : 7), col - 16, shortcuts[i], !active, true);
   }
 }
+
+// Five-column digits leave room for the localized weekday and the reading
+// mascot.
+static void clockDigits(const GfxRenderer &r, int hour, int minute,
+                        bool pixel) {
+  static constexpr uint8_t digits[][7] = {
+      {14, 17, 17, 17, 17, 17, 14}, {4, 12, 4, 4, 4, 4, 14},
+      {14, 17, 1, 2, 4, 8, 31},     {30, 1, 1, 14, 1, 1, 30},
+      {2, 6, 10, 18, 31, 2, 2},     {31, 16, 16, 30, 1, 1, 30},
+      {14, 16, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
+      {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 1, 14},
+      {0, 0, 0, 31, 0, 0, 0}};
+  const int values[] = {hour / 10, hour % 10, minute / 10, minute % 10};
+  for (int i = 0; i < 4; ++i) {
+    const int x = 49 + i * 46 + (i >= 2 ? 16 : 0);
+    for (int j = 0; j < 7; ++j) {
+      const int bits = digits[hour < 0 ? 10 : values[i]][j];
+      for (int k = 0; k < 5; ++k)
+        if (bits & (16 >> k))
+          r.fillRect(x + k * 8, 174 + j * 9, 8, 9);
+    }
+  }
+  for (int y : {188, 215})
+    r.fillRoundedRect(140, y, 10, 10, pixel ? 1 : 5, Color::Black);
+}
+
+static void readingOwl(const GfxRenderer &r, int y) {
+  static constexpr uint16_t rows[] = {0x4002, 0x6006, 0x7ffe, 0x599a, 0x381c,
+                                      0x6246, 0x6666, 0x6246, 0x381c, 0x1ff8,
+                                      0x6006, 0x9ff9, 0x8181, 0xc183, 0xc183,
+                                      0x4182, 0x718e, 0x1ff8, 0x366c};
+  for (int j = 0; j < 19; ++j)
+    for (int i = 0; i < 16; ++i)
+      if (rows[j] & (1 << i))
+        r.fillRect(378 + i * 5, y + j * 5, 5, 5);
+}
+
+void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
+                              int seconds, int selected) const {
+  const time_t now = time(nullptr);
+  tm t{};
+  const bool valid = localtime_r(&now, &t) && t.tm_year >= 120;
+  const int day =
+      valid ? (1900 + t.tm_year) * 10000 + (1 + t.tm_mon) * 100 + t.tm_mday : 0;
+  const int radius = pixel ? 1 : 9;
+  // Folder tab and the folded edge along the right side.
+  if (selected >= 0) {
+    r.fillRect(20, 144, 350, 3);
+    for (int i = 0; i < 26; ++i)
+      r.fillRect(368 + i, 144 - i, 4, 3);
+    r.fillRect(394, 119, 106, 3);
+    r.fillRect(500, 119, 4, 25);
+    r.drawRoundedRect(413, 127, 68, 14, 2, radius, true);
+  } else {
+    r.fillRect(20, 144, 480, 3);
+  }
+  r.fillRect(500, 144, 4, 558);
+  r.fillRect(504, 148, 6, 559);
+  r.fillRect(20, 700, 484, 7);
+  for (int i = 22; i < 497; i += 14)
+    r.fillRect(i, 343, 8, 3);
+
+  r.drawRoundedRect(34, 157, 450, 172, selected == 0 ? 4 : 2, radius, true);
+  clockDigits(r, valid ? (t.tm_hour + 11) % 12 + 1 : -1, t.tm_min, pixel);
+  readingOwl(r, 178 + (t.tm_min % 2) * 4);
+  if (valid) {
+    const char *days[] = {L3("周日", "週日", "SUN"), L3("周一", "週一", "MON"),
+                          L3("周二", "週二", "TUE"), L3("周三", "週三", "WED"),
+                          L3("周四", "週四", "THU"), L3("周五", "週五", "FRI"),
+                          L3("周六", "週六", "SAT")};
+    text(r, 258, 168, 100,
+         t.tm_hour < 12 ? L3("上午", "上午", "AM") : L3("下午", "下午", "PM"));
+    text(r, 258, 204, 100, days[t.tm_wday]);
+    char date[64];
+    if (SETTINGS.systemLanguage == 2)
+      strftime(date, sizeof(date), "%d %B %Y", &t);
+    else
+      snprintf(date, sizeof(date),
+               L3("%d年%d月%d日", "%d年%d月%d日", "%d-%d-%d"), 1900 + t.tm_year,
+               t.tm_mon + 1, t.tm_mday);
+    text(r, 50, 241, 314, date);
+  } else {
+    text(r, 50, 241, 314, L3("时钟未设置", "時鐘未設定", "Clock unset"));
+  }
+  icon(r, Icon::Book, 50, 282, pixel);
+  text(r, 94, 279, 370, L3("打开阅读页", "打開閱讀頁", "Open reading view"));
+
+  auto panel = [&](int x, int y, int w, int h) {
+    r.drawRoundedRect(x, y, w, h, 2, radius, true);
+    if (pixel)
+      hatch(r, x + 4, y + h, w, 4);
+  };
+  panel(34, 360, 212, 143);
+  panel(34, 516, 212, 86);
+  panel(260, 360, 224, 242);
+  const bool weather = day && data.date == day;
+  auto temperatureLabel = [weather](int n) {
+    return (weather ? std::to_string(n) : std::string("--")) + "°";
+  };
+  text(r, 46, 371, 185, L3("今日天气", "今日天氣", "Weather"));
+  text(r, 46, 414, 185,
+       weather ? temperatureLabel(data.temperature).c_str()
+               : L3("暂无数据", "暫無資料", "No data"));
+  const auto range =
+      temperatureLabel(data.low) + " / " + temperatureLabel(data.high);
+  text(r, 46, 456, 185, range.c_str());
+  text(r, 46, 521, 185, L3("今日目标", "今日目標", "Daily goal"));
+  const auto amount =
+      (seconds < 0 ? std::string("--") : std::to_string(seconds / 60)) + "/" +
+      std::to_string(data.goal) + L(Str::kMinuteUnit);
+  text(r, 46, 553, 185, amount.c_str());
+  progress(r, 46, 588, 185, seconds < 0 ? 0 : seconds * 100 / (60 * data.goal));
+
+  icon(r, Icon::Notes, 271, 372, pixel);
+  text(r, 311, 370, 166, L3("今日待办", "今日待辦", "Today"));
+  int y = 410;
+  for (const auto &task : data.tasks) {
+    if (task.empty())
+      continue;
+    r.drawRect(273, y + 12, 13, 13, 2, true);
+    text(r, 296, y, 178, task.c_str());
+    y += 37;
+  }
+  if (y == 410)
+    text(r, 274, y, 196, L3("暂无待办", "暫無待辦", "No tasks"));
+  constexpr Icon icons[] = {Icon::Wifi, Icon::Bluetooth, Icon::Cloud};
+  for (int i = 0; i < 3; i++) {
+    const int x = 34 + 116 * i;
+    const int w = i == 2 ? 218 : 102;
+    const bool active = selected == i + 1;
+    if (active)
+      r.fillRoundedRect(x, 618, w, 66, radius, Color::Black);
+    else
+      panel(x, 618, w, 66);
+    icon(r, icons[i], x + (i == 2 ? 14 : 27), 625, pixel, !active, 3);
+    if (i == 2) text(r, x + 68, 632, 145, L3("云服务", "雲服務", "Cloud"), !active, true);
+  }
+}

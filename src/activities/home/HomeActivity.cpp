@@ -1,5 +1,7 @@
 #include "HomeActivity.h"
 
+#include <ArduinoJson.h>
+#include <ctime>
 #include <Bitmap.h>
 #include <Epub.h>
 #include <GfxRenderer.h>
@@ -255,6 +257,24 @@ void HomeActivity::loadRecentCovers(int coverWidth, int coverHeight) {
   recentsLoading = false;
 }
 
+static void loadDashboard(CrossLink::Dashboard& data) {
+  FsFile f = SdMan.open("/dashboard.json");
+  if (!f || f.size() > 4096) return;
+  std::string json(f.size(), '\0');
+  if (f.read(&json[0], json.size()) != json.size()) return;
+  JsonDocument doc;
+  if (deserializeJson(doc, json)) return;
+  const int goal = doc["minutes"] | 30;
+  if (goal >= 1 && goal <= 1440) data.goal = goal;
+  for (int i = 0; i < 5; ++i) data.tasks[i] = doc["tasks"][i] | "";
+  if (doc["temp"].is<int>() && doc["high"].is<int>() && doc["low"].is<int>()) {
+    data.date = doc["date"] | 0;
+    data.temperature = doc["temp"];
+    data.high = doc["high"];
+    data.low = doc["low"];
+  }
+}
+
 void HomeActivity::onEnter() {
   Activity::onEnter();
 
@@ -291,8 +311,10 @@ void HomeActivity::onEnter() {
   auto metrics = UITheme::getInstance().getMetrics();
   loadRecentBooks(metrics.homeRecentBooksCount);
   if (UITheme::getInstance().crossLink()) {
+    loadDashboard(dashboard);
     const int row = menu.selected;
     menu.open(menu.tab, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    if (menu.tab == CrossLink::Tab::Books) menu.home();
     if (row >= 0 && row < menu.count) menu.selected = row;
   }
 
@@ -469,6 +491,11 @@ void HomeActivity::loop() {
     return;
   }
   if (UITheme::getInstance().crossLink()) {
+    const long minute = time(nullptr) / 60;
+    if (clockMinute != minute) {
+      clockMinute = minute;
+      if (menu.dashboard) updateRequired = true;
+    }
     handleTabs();
     return;
   }
@@ -533,14 +560,19 @@ void HomeActivity::handleTabs() {
 
   xSemaphoreTake(renderingMutex, portMAX_DELAY);
   if (back) {
-    if (menu.selected < 0) menu.open(Tab::Books, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    if (menu.selected < 0 || (menu.tab == Tab::Books && !menu.dashboard)) menu.home();
     else menu.selected = -1;
   } else if (ok && menu.selected < 0) {
     menu.selected = 0;
   } else if (ok) {
     const int row = menu.selected;
     const Action action = menu.actions[row];
-    if (action == Action::ShowTransfer || action == Action::ShowSettings) {
+    if (action == Action::Reading) {
+      menu.open(Tab::Books, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+    } else if (action == Action::Clouds) {
+      menu.open(Tab::Transfer, recentBooks, hasBookmarkNotes, hasOpdsUrl);
+      menu.selected = hasDataCapsuleUrl && !hasjianguoUrl ? 5 : 4;
+    } else if (action == Action::ShowTransfer || action == Action::ShowSettings) {
       menu.open(action == Action::ShowTransfer ? Tab::Transfer : Tab::Settings, recentBooks, hasBookmarkNotes, hasOpdsUrl);
     } else {
       // A callback may tear down this activity and wait for its render task.
@@ -566,7 +598,9 @@ void HomeActivity::handleTabs() {
 
 void HomeActivity::drawDashboard(const CrossLinkTheme& theme) {
   theme.drawTabs(renderer, menu.tab, menu.selected < 0, menu.title);
-  if (menu.tab == CrossLink::Tab::Books) {
+  if (menu.dashboard) {
+    theme.drawHome(renderer, dashboard, READING_STATS.getTodaySeconds(), menu.selected);
+  } else if (menu.tab == CrossLink::Tab::Books) {
     const auto last = ReadingStatsStore::formatReadingTime(READING_STATS.getSessionReadingTime());
     const auto total = ReadingStatsStore::formatReadingTime(READING_STATS.getTotalReadingTime());
     theme.drawBooks(renderer, recentBooks, menu.selected, currentQuote.c_str(), last.c_str(), total.c_str());
@@ -659,7 +693,7 @@ void HomeActivity::render() {
 
   renderer.clearScreen();
   if (const auto* theme = UITheme::getInstance().crossLink()) {
-    if (menu.tab == CrossLink::Tab::Books && !recentsLoaded) {
+    if (menu.tab == CrossLink::Tab::Books && !menu.dashboard && !recentsLoaded) {
       loadRecentCovers(metrics.homeCoverWidth, metrics.homeCoverThumbHeight);
     }
     drawDashboard(*theme);
