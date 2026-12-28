@@ -28,18 +28,19 @@ struct Row {
 };
 }  // namespace CrossLink
 
-// All three designs use the same content geometry and the existing reader/SD theme primitives.
+// All CrossLink designs use the same content geometry and the existing reader/SD theme primitives.
 class CrossLinkTheme final : public FengyanTheme {
   const bool pixel;
   const bool sigil;
+  const bool y2k;
   void drawListSelection(const GfxRenderer& r, Rect box) const override;
   void frame(const GfxRenderer& r, Rect box, bool selected) const;
   void cover(const GfxRenderer& r, const RecentBook& book, int x, int y, int width, int height) const;
   void status(const GfxRenderer& r, Rect box, const char* title) const;
 
  public:
-  enum class Style { Classic, Pixel, Sigil };
-  explicit CrossLinkTheme(Style style) : pixel(style == Style::Pixel), sigil(style == Style::Sigil) {}
+  enum class Style { Classic, Pixel, Sigil, Y2K };
+  explicit CrossLinkTheme(Style style) : pixel(style == Style::Pixel), sigil(style == Style::Sigil), y2k(style == Style::Y2K) {}
   void drawHeader(const GfxRenderer& r, Rect box, const char* title) const override;
   void drawButtonHints(GfxRenderer& r, const char* a, const char* b, const char* c, const char* d,
                        bool force = false) const override;

@@ -7,7 +7,7 @@
 #include "components/themes/BaseTheme.h"
 
 class CrossLinkTheme;
-enum class ThemeType { Lyra, Fengyan, CrossLinkV2, CrossLinkPixel, CyberSigil };
+enum class ThemeType { Lyra, Fengyan, CrossLinkV2, CrossLinkPixel, CyberSigil, Y2K };
 
 class UITheme {
   // Static instance

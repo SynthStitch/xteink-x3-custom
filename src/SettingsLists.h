@@ -19,7 +19,7 @@ inline std::vector<SettingInfo> getSettingsList() {
                         {L3("风眼", "風眼", "Fengyan"), L3("Lyra", "Lyra", "Lyra"),
                          L3("CrossLink 2.0", "CrossLink 2.0", "CrossLink 2.0"),
                          L3("CrossLink 像素", "CrossLink 像素", "CrossLink Pixel"),
-                         L3("赛博符文", "賽博符文", "Cyber Sigil")}, "uiTheme", "Display"),
+                         L3("赛博符文", "賽博符文", "Cyber Sigil"), L3("Y2K", "Y2K", "Y2K")}, "uiTheme", "Display"),
       SettingInfo::DynamicEnum(L(Str::kSleepScreen),
         {L(Str::kValDefaultBlack), L(Str::kValDefaultWhite), L(Str::kValTransparentWallpaper),
          L(Str::kValCustomBMP), L(Str::kValCustomImage), L(Str::kValTransparentOverlay)},

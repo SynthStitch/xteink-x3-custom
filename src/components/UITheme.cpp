@@ -19,6 +19,7 @@ void UITheme::reload() {
   static const CrossLinkTheme classic(CrossLinkTheme::Style::Classic);
   static const CrossLinkTheme pixel(CrossLinkTheme::Style::Pixel);
   static const CrossLinkTheme sigil(CrossLinkTheme::Style::Sigil);
+  static const CrossLinkTheme y2k(CrossLinkTheme::Style::Y2K);
   currentCrossLink = nullptr;
   switch (SETTINGS.uiTheme) {
     case CrossPointSettings::CLASSIC:
@@ -31,13 +32,25 @@ void UITheme::reload() {
       currentMetrics = &LyraMetrics::values;
       currentThemeType = ThemeType::Lyra;
       break;
+    case CrossPointSettings::Y2K:
+      currentCrossLink = &y2k;
+      currentThemeType = ThemeType::Y2K;
+      break;
+    case CrossPointSettings::CYBER_SIGIL:
+      currentCrossLink = &sigil;
+      currentThemeType = ThemeType::CyberSigil;
+      break;
+    case CrossPointSettings::CROSSLINK_PIXEL:
+      currentCrossLink = &pixel;
+      currentThemeType = ThemeType::CrossLinkPixel;
+      break;
     default:
-      const bool useSigil = SETTINGS.uiTheme == CrossPointSettings::CYBER_SIGIL;
-      const bool usePixel = SETTINGS.uiTheme == CrossPointSettings::CROSSLINK_PIXEL;
-      currentCrossLink = useSigil ? &sigil : usePixel ? &pixel : &classic;
-      currentTheme = currentCrossLink;
-      currentMetrics = &CrossLink::metrics;
-      currentThemeType = useSigil ? ThemeType::CyberSigil : usePixel ? ThemeType::CrossLinkPixel : ThemeType::CrossLinkV2;
+      currentCrossLink = &classic;
+      currentThemeType = ThemeType::CrossLinkV2;
+  }
+  if (currentCrossLink) {
+    currentTheme = currentCrossLink;
+    currentMetrics = &CrossLink::metrics;
   }
 }
 

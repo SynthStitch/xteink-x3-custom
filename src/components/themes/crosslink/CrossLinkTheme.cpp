@@ -7,6 +7,7 @@
 #include <ctime>
 #include "Artwork.h"
 #include "SigilArt.h"
+#include "Y2K.h"
 #include "I18n.h"
 #include "RecentBooksStore.h"
 #include "components/UITheme.h"
@@ -73,7 +74,9 @@ void shelf(const GfxRenderer& r, int y) {
 }  // namespace
 
 void CrossLinkTheme::frame(const GfxRenderer& r, Rect b, bool selected) const {
-  if (sigil) {
+  if (y2k) {
+    Tech::box(r, b.x, b.y, b.width, b.height, selected);
+  } else if (sigil) {
     r.drawRect(b.x, b.y, b.width, b.height, selected ? 3 : 1, true);
     diamond(r, b.x, b.y + b.height / 2, 9);
     diamond(r, b.x + b.width - 1, b.y + b.height / 2, 9);
@@ -102,7 +105,10 @@ void CrossLinkTheme::status(const GfxRenderer& r, Rect b, const char* title) con
   }
   if (title)
     text(r, b.x + margin, b.y, end - b.x - margin, title);
-  else if (sigil)
+  else if (y2k) {
+    Tech::stripes(r, margin, 12, 55, 21);
+    text(r, 80, b.y, end - 80, L3("Y2K / CrossLink", "Y2K / CrossLink", "Y2K / CrossLink"));
+  } else if (sigil)
     text(r, margin, b.y, end - margin, L3("赛博符文", "賽博符文", "C Y B E R   S I G I L"));
   else if (pixel)
     wordmark(r, b.x + margin, b.y + 11, L3("CrossLink", "CrossLink", "CrossLink"));
@@ -112,7 +118,9 @@ void CrossLinkTheme::status(const GfxRenderer& r, Rect b, const char* title) con
 
 void CrossLinkTheme::drawHeader(const GfxRenderer& r, Rect b, const char* title) const {
   status(r, b, title);
-  if (pixel)
+  if (y2k)
+    Tech::stripes(r, b.x + margin, b.y + b.height - 6, b.width - 2 * margin, 6);
+  else if (pixel)
     hatch(r, b.x + margin, b.y + b.height - 5, b.width - margin * 2, 4);
   else
     r.fillRect(b.x + margin, b.y + b.height - 2, b.width - margin * 2, 1);
@@ -126,6 +134,16 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
   for (int i = 0; i < 4; i++) {
     const int x = margin + i * span;
     const bool current = i == static_cast<int>(active);
+    if (y2k) {
+      if (current) Tech::block(r, x, 46, span - 4, 49);
+      else r.drawRect(x, 46, span - 4, 49);
+      char number[3];
+      snprintf(number, sizeof(number), "%02d", i + 1);
+      text(r, x + 7, 52, 41, number, !current);
+      icon(r, symbols[i], x + 64, 54, false, !current);
+      if (current && focused) r.fillRect(x + 6, 87, 38, 4, false);
+      continue;
+    }
     if (sigil) {
       if (current) blade(r, x + 5, 46, span - 10, 49);
       else r.fillRect(x + 18, 94, span - 36, 1);
@@ -156,7 +174,11 @@ void CrossLinkTheme::drawTabs(const GfxRenderer& r, Tab active, bool focused, co
     icon(r, symbols[i], x + span / 2 - (pixel ? 16 : 20), 54, pixel, current != (pixel || sigil));
     if (current && focused) r.fillRect(x + span / 2 - 26, 88, 48, 5, !(pixel || sigil));
   }
-  if (sigil && !focused) {
+  if (y2k && !focused) {
+    text(r, margin, 104, 320, title);
+    Tech::barcode(r, 354, 111, 130, 24);
+    Tech::cross(r, 502, 123, 9);
+  } else if (sigil && !focused) {
     const auto fitted = r.truncatedText(UI_10_FONT_ID, title, 280);
     text(r, 124, 105, width - 248, fitted.c_str(), true, true);
     r.fillRect(22, 124, 88, 1);
@@ -190,7 +212,9 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
     if (!s || !*s) continue;
     const int x = 32 + i * w + (i >= 2 ? 32 : 0);
     const int mid = x + w / 2;
-    if (sigil && (strcmp(s, L(Str::kBack)) == 0 || r.getTextWidth(UI_10_FONT_ID, s) <= w - 28))
+    if (y2k)
+      r.fillRect(x + 1, y, w - 2, 39);
+    else if (sigil && (strcmp(s, L(Str::kBack)) == 0 || r.getTextWidth(UI_10_FONT_ID, s) <= w - 28))
       blade(r, x, y, w, 39);
     else if (pixel)
       r.fillRect(x + 1, y, w - 2, 38);
@@ -216,6 +240,11 @@ void CrossLinkTheme::drawButtonHints(GfxRenderer& r, const char* a, const char* 
 }
 
 void CrossLinkTheme::drawListSelection(const GfxRenderer& r, Rect b) const {
+  if (y2k) {
+    r.drawRect(b.x, b.y, b.width, b.height, 2, true);
+    Tech::stripes(r, b.x - 14, b.y, 13, b.height);
+    return;
+  }
   if (sigil) {
     frame(r, b, true);
     return;
@@ -230,6 +259,15 @@ void CrossLinkTheme::drawListSelection(const GfxRenderer& r, Rect b) const {
 
 void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, int selected) const {
   const int w = r.getScreenWidth() - 2 * margin;
+  if (y2k && count <= 4) {
+    Tech::box(r, 16, 562, 496, 137);
+    Tech::globe(r, 89, 630, 56);
+    r.fillRect(162, 562, 1, 137);
+    Tech::stripes(r, 174, 573, 325, 14);
+    text(r, 180, 596, 300, L3("系统版本", "系統版本", "SYSTEM  /  X3"));
+    text(r, 180, 637, 300, CROSSPOINT_VERSION);
+    Tech::ruler(r, 180, 690, 311);
+  }
   if (sigil && count <= 4) {
     stamp<192>(r, Art::thorn, 65, 567);
     stamp<192>(r, Art::thorn, 271, 567, true);
@@ -239,8 +277,13 @@ void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, 
   for (int i = 0; i < count; i++) {
     const int y = cardTop + i * stride;
     const bool active = i == selected;
-    const bool ink = !(active && (pixel || sigil));
-    if (sigil) {
+    const bool ink = !(active && (pixel || sigil || y2k));
+    if (y2k) {
+      if (active) Tech::block(r, margin, y, w, stride - 4);
+      else r.drawRect(margin, y, w, stride - 4);
+      r.fillRect(margin + 67, y, 1, stride - 4, ink);
+      Tech::stripes(r, 475, y + 8, 29, 12, ink);
+    } else if (sigil) {
       if (active) blade(r, margin, y, w, stride - 4);
       else r.fillRect(50, y + stride - 3, w - 68, 1);
       diamond(r, 472, y + stride / 2, 14, ink);
@@ -259,7 +302,7 @@ void CrossLinkTheme::drawRows(const GfxRenderer& r, const Row* rows, int count, 
     icon(r, rows[i].icon, margin + (sigil ? 23 : 15), y + (stride - 54) / 2, pixel, ink, 3);
     const int lineY = y + (stride - (sub ? 76 : 42)) / 2;
     const int labelX = margin + (sigil ? 80 : 77);
-    const int labelWidth = w - (sigil ? 122 : 92);
+    const int labelWidth = w - (sigil || y2k ? 122 : 92);
     text(r, labelX, lineY, labelWidth, rows[i].title, ink);
     if (sub) text(r, labelX, lineY + 34, labelWidth, rows[i].subtitle, ink);
   }
@@ -285,6 +328,12 @@ void CrossLinkTheme::cover(const GfxRenderer& r, const RecentBook& book, int x, 
     r.fillRect(x + 11, y + 11, 3, h - 23);
     if (w > 110) hatch(r, x + 20, y + 21, w - 36, 6);
     hatch(r, x + 20, y + h - 27, w - 36, 6);
+  }
+  if (y2k) {
+    if (w > 110 || book.progress < 0) Tech::stripes(r, x + 4, y + 6, w - 8, 13);
+    Tech::globe(r, x + w / 2, y + h / 2, w / 3);
+    Tech::barcode(r, x + 8, y + h - 25, w - 16, 18);
+    return;
   }
   if (sigil) {
     stamp<184>(r, Art::arc, x + (w - 92) / 2, y + h / 2 - 35, false, 2);
@@ -316,7 +365,9 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
       progress(r, x, 289, inner, book.progress);
     }
     const auto resume = L3("继续阅读", "繼續閱讀", "Continue reading");
-    if (selected == 0)
+    if (y2k && selected == 0)
+      Tech::block(r, x, 307, inner, 44);
+    else if (selected == 0)
       r.fillRoundedRect(x, 307, inner, 44, pixel ? 2 : 12, Color::Black);
     else
       r.drawRoundedRect(x, 307, inner, 44, 2, pixel ? 2 : 12, true);
@@ -353,7 +404,8 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     const char* values[] = {last, total};
     for (int i = 0; i < 2; i++) {
       const int left = margin + i * (w / 2 + 3);
-      r.fillRoundedRect(left, 600, w / 2 - 5, 75, 7, Color::LightGray);
+      if (y2k) Tech::box(r, left, 600, w / 2 - 5, 75);
+      else r.fillRoundedRect(left, 600, w / 2 - 5, 75, 7, Color::LightGray);
       text(r, left, 601, w / 2 - 5, labels[i], true, true);
       text(r, left, 636, w / 2 - 5, values[i], true, true);
     }
@@ -365,7 +417,9 @@ void CrossLinkTheme::drawBooks(const GfxRenderer& r, const std::vector<RecentBoo
     const int top = pixel ? 624 : 687;
     const int h = pixel ? 76 : 52;
     const bool active = selected == count + i;
-    if (active)
+    if (y2k && active)
+      Tech::block(r, x, top, col - 10, h);
+    else if (active)
       r.fillRoundedRect(x, top, col - 10, h, pixel ? 2 : 8, Color::Black);
     else
       frame(r, Rect{x, top, col - 10, h}, false);
@@ -407,7 +461,30 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
   const int day =
       valid ? (1900 + t.tm_year) * 10000 + (1 + t.tm_mon) * 100 + t.tm_mday : 0;
   const int radius = pixel ? 1 : 9;
-  if (sigil) {
+  if (y2k) {
+    Tech::box(r, 16, 150, 496, 194);
+    r.fillRect(310, 150, 1, 194);
+    Tech::stripes(r, 29, 158, 269, 10);
+    Tech::clockFace(r, valid ? t.tm_hour : -1, t.tm_min);
+    char date[24] = "-- / -- / --";
+    if (valid) strftime(date, sizeof(date), "%Y . %m . %d", &t);
+    text(r, 32, 249, 260, date);
+    if (selected == 0) Tech::block(r, 29, 290, 265, 43);
+    else r.drawRect(29, 290, 265, 43);
+    text(r, 38, 292, 242, L3("开始阅读", "開始閱讀", "READ  //  01"), selected != 0, true);
+    Tech::dots(r, 318, 161, 41, 155);
+    Tech::dots(r, 463, 161, 41, 155);
+    stamp<104>(r, Art::mascot, 359, 161);
+    Tech::ruler(r, 325, 332, 174);
+    Tech::box(r, 16, 356, 496, 249);
+    r.fillRect(255, 356, 1, 249);
+    r.fillRect(16, 506, 239, 1);
+    Tech::globe(r, 206, 407, 33);
+    Tech::stripes(r, 443, 382, 52, 12);
+    Tech::stripes(r, 16, 711, 130, 20);
+    Tech::barcode(r, 166, 705, 193, 31);
+    Tech::ruler(r, 372, 728, 139);
+  } else if (sigil) {
     stamp<184>(r, Art::arc, 30, 153);
     stamp<184>(r, Art::arc, 314, 153, true);
     stamp<104>(r, Art::mascot, 212, 146);
@@ -470,7 +547,7 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
   }
 
   auto panel = [&](int x, int y, int w, int h) {
-    if (sigil) {
+    if (sigil || y2k) {
       frame(r, Rect{x, y, w, h}, false);
       return;
     }
@@ -478,20 +555,22 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
     if (pixel)
       hatch(r, x + 4, y + h, w, 4);
   };
-  panel(34, 360, 212, 143);
-  panel(34, 516, 212, 86);
-  panel(260, 360, 224, 242);
+  if (!y2k) {
+    panel(34, 360, 212, 143);
+    panel(34, 516, 212, 86);
+    panel(260, 360, 224, 242);
+  }
   const bool weather = day && data.date == day;
   auto temperatureLabel = [weather](int n) {
     return (weather ? std::to_string(n) : std::string("--")) + "°";
   };
   text(r, 46, 371, 185, L3("今日天气", "今日天氣", "Weather"));
-  text(r, 46, 414, 185,
+  text(r, y2k ? 27 : 46, 414, y2k ? 127 : 185,
        weather ? temperatureLabel(data.temperature).c_str()
                : L3("暂无数据", "暫無資料", "No data"));
   const auto range =
       temperatureLabel(data.low) + " / " + temperatureLabel(data.high);
-  text(r, 46, 456, 185, range.c_str());
+  text(r, y2k ? 27 : 46, 456, y2k ? 216 : 185, range.c_str());
   text(r, 46, 521, 185, L3("今日目标", "今日目標", "Daily goal"));
   const auto amount =
       (seconds < 0 ? std::string("--") : std::to_string(seconds / 60)) + "/" +
@@ -516,7 +595,9 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
     const int x = 34 + 116 * i;
     const int w = i == 2 ? 218 : 102;
     const bool active = selected == i + 1;
-    if (active)
+    if (active && y2k)
+      Tech::block(r, x, 618, w, 66);
+    else if (active)
       r.fillRoundedRect(x, 618, w, 66, radius, Color::Black);
     else
       panel(x, 618, w, 66);
