@@ -1,4 +1,4 @@
-"""Update dashboard.json in the current directory with Open-Meteo temperatures in Celsius.
+"""Update dashboard.json in the current directory with Open-Meteo temperatures in Fahrenheit.
 
 Run with latitude and longitude, then copy dashboard.json to the SD root.
 Optional keys preserved in the file include minutes (1–1440) and tasks (up to five strings).
@@ -22,6 +22,7 @@ def main():
     path = Path("dashboard.json")
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     query = urlencode(dict(latitude=args.latitude, longitude=args.longitude, timezone=args.timezone,
+                           temperature_unit="fahrenheit",
                            current="temperature_2m", daily="temperature_2m_max,temperature_2m_min",
                            forecast_days=1))
     with urlopen("https://api.open-meteo.com/v1/forecast?" + query, timeout=15) as response:
