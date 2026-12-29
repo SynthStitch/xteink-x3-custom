@@ -1,3 +1,4 @@
+#include "ReaderClock.h"
 #include "CrossPointWebServerActivity.h"
 
 #include <DNSServer.h>
@@ -32,6 +33,7 @@ void CrossPointWebServerActivity::taskTrampoline(void* param) {
 }
 
 void CrossPointWebServerActivity::onEnter() {
+  ReaderClock::releaseBootWifi();
   ActivityWithSubactivity::onEnter();
 
   Serial.printf("[%lu] [WEBACT] [MEM] Free heap at onEnter: %d bytes\n", millis(), ESP.getFreeHeap());

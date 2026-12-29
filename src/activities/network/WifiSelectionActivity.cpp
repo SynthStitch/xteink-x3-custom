@@ -1,3 +1,4 @@
+#include "ReaderClock.h"
 #include "WifiSelectionActivity.h"
 
 #include <GfxRenderer.h>
@@ -19,6 +20,7 @@ void WifiSelectionActivity::taskTrampoline(void* param) {
 }
 
 void WifiSelectionActivity::onEnter() {
+  ReaderClock::releaseBootWifi();
   Activity::onEnter();
 
   renderingMutex = xSemaphoreCreateMutex();
@@ -265,9 +267,8 @@ void WifiSelectionActivity::checkConnectionStatus() {
     snprintf(ipStr, sizeof(ipStr), "%d.%d.%d.%d", ip[0], ip[1], ip[2], ip[3]);
     connectedIP = ipStr;
 
-    // Sync time via NTP – configTime() handles re-init automatically
-    configTime(8 * 3600, 0, "pool.ntp.org", "time.cloudflare.com");
-    Serial.printf("[%lu] [WIFI] NTP sync started (UTC+8)\n", millis());
+    ReaderClock::startNtp();
+    Serial.printf("[%lu] [WIFI] NTP sync started\n", millis());
 
     // If we entered a new password, ask if user wants to save it
     // Otherwise, immediately complete so parent can start web server

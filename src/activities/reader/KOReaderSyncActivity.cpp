@@ -3,7 +3,6 @@
 
 #include <GfxRenderer.h>
 #include <WiFi.h>
-#include <esp_sntp.h>
 
 #include "KOReaderCredentialStore.h"
 #include "KOReaderDocumentId.h"
@@ -12,45 +11,12 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 
-#ifdef CROSSPOINT_X3
-#include "DS3231RTC.h"
-#endif
+#include "ReaderClock.h"
 
 namespace {
 void syncTimeWithNTP() {
-  // Stop SNTP if already running (can't reconfigure while running)
-  if (esp_sntp_enabled()) {
-    esp_sntp_stop();
-  }
-
-  // Configure SNTP
-  esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
-  esp_sntp_setservername(0, "pool.ntp.org");
-  esp_sntp_init();
-
-  // Wait for time to sync (with timeout)
-  int retry = 0;
-  const int maxRetries = 50;  // 5 seconds max
-  while (sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED && retry < maxRetries) {
-    vTaskDelay(100 / portTICK_PERIOD_MS);
-    retry++;
-  }
-
-  if (retry < maxRetries) {
-    // 设置东八区时区 (CST-8 表示 UTC+8)
-    setenv("TZ", "CST-8", 1);
-    tzset();
-    
-    Serial.printf("[%lu] [KOSync] NTP time synced (UTC+8)\n", millis());
-#ifdef CROSSPOINT_X3
-    // NTP 同步成功后，将系统时间回写到 RTC 芯片
-    if (DS3231RTC::syncRTCFromSystem()) {
-      Serial.printf("[%lu] [KOSync] RTC updated from NTP\n", millis());
-    }
-#endif
-  } else {
-    Serial.printf("[%lu] [KOSync] NTP sync timeout, using fallback\n", millis());
-  }
+  // WifiSelectionActivity already started SNTP on connection.
+  for (int i = 0; i < 50 && !ReaderClock::synced(); ++i) delay(100);
 }
 }  // namespace
 
@@ -208,6 +174,8 @@ void KOReaderSyncActivity::onEnter() {
 
   // Check if already connected
   if (WiFi.status() == WL_CONNECTED) {
+    ReaderClock::releaseBootWifi();
+    ReaderClock::startNtp();
     Serial.printf("[%lu] [KOSync] Already connected to WiFi\n", millis());
     state = SYNCING;
     statusMessage = "Syncing time...";

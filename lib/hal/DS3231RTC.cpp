@@ -61,9 +61,7 @@ time_t DS3231RTC::readTime() {
     t.tm_mon  = month - 1;  // tm_mon 从 0 开始
     t.tm_year = year + 100; // tm_year 从 1900 开始，DS3231 年份从 2000 开始
     
-    // DS3231 RTC 存储的是本地时间（北京时间），不是 UTC
-    // 直接使用系统时区（CST-8）解释 struct tm
-    // mktime 会根据当前 TZ 环境变量将本地时间转换为 UTC 时间戳
+    t.tm_isdst = -1;  // Interpret the RTC wall clock using the configured DST rule.
     time_t result = mktime(&t);
 
     Serial.printf("[%lu] [RTC] Read: %04d-%02d-%02d %02d:%02d:%02d (unix=%ld)\n",
@@ -80,7 +78,7 @@ time_t DS3231RTC::readTime() {
 
 bool DS3231RTC::writeTime(time_t unixTime) {
     struct tm t;
-    // 使用 localtime_r 将 UTC 时间戳转换为本地时间（北京时间）
+    // 使用 localtime_r 将 UTC 时间戳转换为本地时间
     // 因为 RTC 存储的是本地时间，不是 UTC
     localtime_r(&unixTime, &t);
 

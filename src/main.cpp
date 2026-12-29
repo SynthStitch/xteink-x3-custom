@@ -44,12 +44,12 @@
 #ifdef CROSSPOINT_X3
 #include "TiltPageTurnDetector.h"
 #include "DS3231RTC.h"
-#else
+#endif
+#include "ReaderClock.h"
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include <esp_wifi.h>
 #include "WifiCredentialStore.h"
-#endif
 
 
 HalDisplay display;
@@ -62,7 +62,6 @@ Activity* currentActivity;
 TiltPageTurnDetector tiltDetector;
 #endif
 
-#ifndef CROSSPOINT_X3
 // NTP 同步状态机
 enum class NtpSyncState {
   IDLE,           // 未开始
@@ -72,73 +71,19 @@ enum class NtpSyncState {
   CLEANING_UP     // 正在清理WiFi
 };
 
-volatile NtpSyncState ntpSyncState = NtpSyncState::IDLE;
-volatile bool ntpSyncDone = false;
+static NtpSyncState ntpSyncState = NtpSyncState::IDLE;
+static unsigned long scheduledAt;
 
-/**
- * 启动NTP时间同步（仅X4平台）
- * 每次开机只同步一次，由 APP_STATE.ntpSyncedThisBoot 控制
- * 异步执行，不会阻塞主线程
- */
-void syncNtpTime() {
-  // 如果已经同步过，跳过
-  if (APP_STATE.ntpSyncedThisBoot) {
-    Serial.printf("[%lu] [NTP] Already synced this boot, skipping\n", millis());
-    return;
-  }
-  
-  // 检查是否开启了自动同步时间
-  if (!SETTINGS.autoSyncTimeOnBoot) {
-    Serial.printf("[%lu] [NTP] Auto-sync on boot is disabled, skipping\n", millis());
-    APP_STATE.ntpSyncedThisBoot = true;  // 标记为已完成，避免重复检查
-    return;
-  }
-  
-  // 检查可用内存，如果内存不足则跳过NTP同步
-  const uint32_t freeHeap = ESP.getFreeHeap();
-  Serial.printf("[%lu] [NTP] Free heap: %lu bytes\n", millis(), freeHeap);
-  
-  // 如果可用内存少于100KB，跳过NTP同步（WiFi需要大量内存）
-  if (freeHeap < 100000) {
-    Serial.printf("[%lu] [NTP] Insufficient memory (%lu bytes), skipping NTP sync\n", millis(), freeHeap);
-    APP_STATE.ntpSyncedThisBoot = true;
-    return;
-  }
-  
-  // 标记正在同步，避免重复启动
-  APP_STATE.ntpSyncedThisBoot = true;
-  
-  // 延迟10秒后再开始NTP同步，确保阅读器完全加载
-  // 使用延时任务而不是状态机，避免复杂性
-  Serial.printf("[%lu] [NTP] Will schedule NTP sync after 10 seconds delay\n", millis());
-  
-  // 创建一个延迟任务，10秒后设置状态为PENDING
-  xTaskCreate(
-    [](void* param) {
-      vTaskDelay(10000 / portTICK_PERIOD_MS);  // 延迟10秒
-      
-      // 再次检查内存
-      const uint32_t currentFreeHeap = ESP.getFreeHeap();
-      if (currentFreeHeap < 80000) {
-        Serial.printf("[%lu] [NTP] Still insufficient memory (%lu bytes), aborting\n", millis(), currentFreeHeap);
-        vTaskDelete(nullptr);
-        return;
-      }
-      
-      // 设置状态为PENDING，由主线程处理
-      ntpSyncState = NtpSyncState::PENDING;
-      Serial.printf("[%lu] [NTP] NTP sync scheduled in main thread\n", millis());
-      
-      vTaskDelete(nullptr);
-    },
-    "NtpDelayTask",
-    2048,  // 较小的栈
-    nullptr,
-    0,     // 最低优先级
-    nullptr
-  );
+void ReaderClock::releaseBootWifi() {
+  ntpSyncState = NtpSyncState::IDLE;
 }
-#endif
+
+void syncNtpTime() {
+  if (APP_STATE.ntpSyncedThisBoot || !SETTINGS.autoSyncTimeOnBoot) return;
+  APP_STATE.ntpSyncedThisBoot = true;
+  scheduledAt = millis();
+  ntpSyncState = NtpSyncState::PENDING;
+}
 
 // Fonts - 只保留 NotoSans 系统字体
 #ifndef OMIT_FONTS
@@ -431,11 +376,7 @@ void setup() {
     delay(500);
     Serial.printf("[%lu] [DBG] setup() start - FIRMWARE DEBUG BUILD 001\n", millis());
 
-    // ========== 设置时区（东八区）==========
-    // 必须在 RTC 读取和 NTP 同步之前设置，否则 mktime/localtime_r 会按 UTC 处理时间
-    // CST-8 表示中国标准时间（China Standard Time），偏移 UTC+8
-    setenv("TZ", "CST-8", 1);
-    tzset();
+    ReaderClock::applyTimezone();
     Serial.flush();
 
     t1 = millis();
@@ -604,11 +545,9 @@ void setup() {
         onGoToReader(path, originalSourcePath);
     }
 
-#ifndef CROSSPOINT_X3
-    // ========== X4: NTP时间同步已移至进入阅读器时执行 ==========
-    // 每次开机只同步一次，由 APP_STATE.ntpSyncedThisBoot 控制
-    // 在 EpubReaderActivity::onEnter() 中调用 syncNtpTime()
-#endif  // CROSSPOINT_X3
+#ifdef CROSSPOINT_X3
+    syncNtpTime();
+#endif
 
     // Ensure we're not still holding the power button before leaving setup
     waitForPowerRelease();
@@ -620,25 +559,17 @@ void loop() {
 
   gpio.update();
 
-#ifndef CROSSPOINT_X3
+  ReaderClock::service();
   // NTP同步状态机（在主线程中执行，避免WiFi驱动问题）
   static unsigned long ntpStartTime = 0;
   static int ntpCredentialIndex = 0;
-  static int ntpRetry = 0;
-  static unsigned long lastNtpStateChange = 0;
-  
   switch (ntpSyncState) {
     case NtpSyncState::PENDING: {
-      // 初始化lastNtpStateChange
-      if (lastNtpStateChange == 0) {
-        lastNtpStateChange = millis();
+      if (millis() - scheduledAt < 10000) break;
+      if (WiFi.getMode() != WIFI_OFF) {
+        ntpSyncState = NtpSyncState::IDLE;
+        break;
       }
-      
-      // 延迟3秒后再开始，等待阅读器初始加载完成
-      if (millis() - lastNtpStateChange < 3000) {
-        break;  // 还没到3秒，等待
-      }
-      
       // 检查内存
       const uint32_t freeHeap = ESP.getFreeHeap();
       if (freeHeap < 100000) {  // 提高到100KB
@@ -660,9 +591,9 @@ void loop() {
       Serial.printf("[%lu] [NTP] Starting NTP sync in main thread\n", millis());
       WiFi.mode(WIFI_STA);
       ntpCredentialIndex = 0;
-      ntpRetry = 0;
+      WiFi.begin(credentials[0].ssid.c_str(), credentials[0].password.c_str());
       ntpStartTime = millis();
-      lastNtpStateChange = millis();
+
       ntpSyncState = NtpSyncState::CONNECTING;
       break;
     }
@@ -673,8 +604,8 @@ void loop() {
       // 如果正在连接，检查状态
       if (WiFi.status() == WL_CONNECTED) {
         Serial.printf("[%lu] [NTP] WiFi connected: %s\n", millis(), WiFi.localIP().toString().c_str());
-        configTime(8 * 3600, 0, "pool.ntp.org", "time.cloudflare.com");
-        ntpRetry = 0;
+        ReaderClock::startNtp();
+
         ntpStartTime = millis();
         ntpSyncState = NtpSyncState::SYNCING;
         break;
@@ -693,8 +624,7 @@ void loop() {
         // 连接下一个WiFi
         Serial.printf("[%lu] [NTP] Trying WiFi [%d]: %s\n", millis(), ntpCredentialIndex + 1, 
                       credentials[ntpCredentialIndex].ssid.c_str());
-        WiFi.disconnect(true);
-        delay(500);
+        WiFi.disconnect(false);
         WiFi.begin(credentials[ntpCredentialIndex].ssid.c_str(), credentials[ntpCredentialIndex].password.c_str());
         ntpStartTime = millis();
         break;
@@ -704,7 +634,7 @@ void loop() {
     
     case NtpSyncState::SYNCING: {
       // 检查NTP是否同步完成
-      if (sntp_get_sync_status() == SNTP_SYNC_STATUS_COMPLETED) {
+      if (ReaderClock::synced()) {
         struct tm timeinfo;
         time_t now = time(nullptr);
         localtime_r(&now, &timeinfo);
@@ -729,10 +659,10 @@ void loop() {
     case NtpSyncState::CLEANING_UP: {
       WiFi.disconnect(true);
       WiFi.mode(WIFI_OFF);
-      esp_wifi_deinit();
+
       Serial.printf("[%lu] [NTP] WiFi cleanup complete\n", millis());
       ntpSyncState = NtpSyncState::IDLE;
-      ntpSyncDone = true;  // 通知其他模块
+
       break;
     }
     
@@ -740,7 +670,6 @@ void loop() {
     default:
       break;
   }
-#endif
 
 #ifdef CROSSPOINT_X3
   {
