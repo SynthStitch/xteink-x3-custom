@@ -508,9 +508,20 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
     r.fillRect(16, 506, 239, 1);
     Tech::globe(r, 206, 407, 33);
     Tech::stripes(r, 443, 382, 52, 12);
-    Tech::stripes(r, 16, 711, 130, 20);
-    Tech::barcode(r, 166, 705, 193, 31);
-    Tech::ruler(r, 372, 728, 139);
+    // Route each shortcut into its own track in the footer.
+    constexpr int ports[] = {85, 201, 375};
+    for (int i = 0; i < 3; ++i) {
+      const int x = ports[i];
+      const int y = 706 + i * 12;
+      r.drawRect(x - 3, 685, 7, 7);
+      if (selected == i + 1) r.fillRect(x - 2, 686, 5, 5);
+      r.fillRect(x, 692, 1, y - 699);
+      for (int step = 0; step < 8; ++step)
+        r.fillRect(x + step, y - 7 + step, 2, 1);
+      r.fillRect(x + 8, y, 397 - x, selected == i + 1 ? 3 : 1);
+    }
+    Tech::barcode(r, 416, 702, 87, 33);
+    Tech::dots(r, 19, 709, 48, 23);
   } else if (sigil) {
     stamp<184>(r, Art::arc, 30, 153);
     stamp<184>(r, Art::arc, 314, 153, true);
