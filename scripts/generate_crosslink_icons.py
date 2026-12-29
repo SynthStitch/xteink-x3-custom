@@ -185,12 +185,13 @@ def y2k():
                    + rect(7.2, 19.8, 14, 4.4, 0, W) + rect(28, 23, 5.5, 5.5, 0, W) + rect(35, 16, 5.5, 5.5, 0, W), ()),
         Clock=go(ring + line("M24 13V26H33", 5, cap="butt"), ()),
         Gear=go(turn(fill("M18 13L20 1H28L30 13Z"), 8) + fill("M16 6H32L42 16V32L32 42H16L6 32V16ZM20 16L16 20V28L20 32H28L32 28V20L28 16Z"), ()),
-        Wifi=go(fill("M1 18L14 5H34L47 18L42 23L31 12H17L6 23ZM10 27L18 18H30L38 27L33 32L27 25H21L15 32ZM24 32L31 39L24 46L17 39Z"), ()),
+        Wifi=line("M4 16Q24 0 44 16M10 24Q24 12 38 24M17 32Q24 26 31 32", 4, cap="butt")
+             + rect(21, 37, 6, 6),
         Hotspot=go(fill("M24 11L31 18L27 23V47H21V23L17 18Z") + flip(
             fill("M14 6L9 12V24L14 30L18 26L15 22V14L18 10ZM6 0L0 8V28L6 36L10 32L6 26V10L10 4Z")), (37, 42)),
-        Bluetooth=go(fill("M20 1H26L39 13L29 24L39 35L26 47H20V31L12 39L7 34L18 24L7 14L12 9L20 17ZM27 11V18L31 14ZM27 30V37L31 34Z"), ()),
-        Cloud=go(fill("M12 11L19 3H32L39 11V15L47 21V30L42 35H6L1 30V20L7 14H12Z") + fill("M16.5 17H31.5V26H43L24 47L5 26H16.5Z", W)
-                 + fill("M21 21H27V31H35.5L24 44.5L12.5 31H21Z"), ()),
+        Bluetooth=line("M12 13L34 33L23 43V5L34 15L12 35", 4, cap="butt"),
+        Cloud=line("M15 33H12A9 9 0 0 1 13 15A12 12 0 0 1 36 17A8 8 0 0 1 36 33H33", 4)
+              + line("M24 23V42M17 35L24 42L31 35", 4, cap="butt"),
         Notes=go(fill("M7 2H35L43 10V46H7Z") + rect(12, 2, 3, 44, 0, W) + rect(20, 12, 15, 3.4, 0, W) + rect(20, 20, 18, 3.4, 0, W),
                  (29, 35, 41)),
         History=go(fill("M16 3H35L46 14V34L35 45H14L4 35L9 30L17 38H32L39 31V17L32 10H19L15 14L21 20H1V1L10 9Z")
