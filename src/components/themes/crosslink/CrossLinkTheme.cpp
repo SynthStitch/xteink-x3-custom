@@ -633,8 +633,8 @@ void CrossLinkTheme::drawHome(const GfxRenderer &r, const Dashboard &data,
     const int x = 34 + 116 * i;
     const int w = i == 2 ? 218 : 102;
     const bool active = selected == i + 1;
-    if (active && y2k)
-      Tech::block(r, x, 618, w, 66);
+    if (y2k)
+      Tech::shortcutLabel(r, x, 618, w, 66, active);
     else if (active)
       r.fillRoundedRect(x, 618, w, 66, radius, Color::Black);
     else

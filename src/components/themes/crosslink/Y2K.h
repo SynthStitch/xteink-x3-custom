@@ -1,6 +1,7 @@
 #pragma once
 
 #include <GfxRenderer.h>
+#include <algorithm>
 #include <cmath>
 
 namespace CrossLink {
@@ -24,6 +25,21 @@ inline void box(const GfxRenderer& r, int x, int y, int w, int h, bool selected 
 inline void block(const GfxRenderer& r, int x, int y, int w, int h) {
   r.fillRect(x, y, w, h - 13);
   for (int j = 0; j < 13; ++j) r.fillRect(x, y + h - 13 + j, w - j - 1, 1);
+}
+
+// Clipped label stock with diagonal registration marks along opposite edges.
+inline void shortcutLabel(const GfxRenderer& r, int x, int y, int w, int h, bool selected) {
+  for (int row = 0; row < h; ++row) {
+    const int inset = std::max(0, 8 - std::min(row, h - 1 - row));
+    if (selected || row == 0 || row == h - 1) {
+      r.fillRect(x + inset, y + row, w - 2 * inset, 1);
+    } else {
+      r.fillRect(x + inset, y + row, 2, 1);
+      r.fillRect(x + w - inset - 2, y + row, 2, 1);
+    }
+  }
+  stripes(r, x + 12, y + 2, 28, 5, !selected);
+  stripes(r, x + w - 40, y + h - 7, 28, 5, !selected);
 }
 
 // Orthographic sphere tilted about the screen normal. Only the near meridians
